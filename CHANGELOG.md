@@ -24,6 +24,19 @@ the release checklist). Each release's section here is also its GitHub release b
   block they sit in. Capped at 32 guides per row like the viewer; a soft-wrapped line's
   continuation rows show none. No API change; folding in the editor is not part of this.
 
+### Fixed
+- **`Shift+Left`/`Shift+Right` did not extend the selection, and there was no word-wise
+  caret movement** (#129). `Shift+Left/Right` now grow or shrink the selection one rune at a
+  time from the caret, in the viewer and the editor alike, crossing a line end into the
+  adjacent visible line (past a collapsed node's hidden lines and past every sub-row of a
+  soft-wrapped line). `Ctrl+Left/Right` (Linux, Windows) and `Option+Left/Right` (macOS),
+  the same mapping `widget.Entry` uses, move the caret to the previous/next word boundary
+  with the classes a double-click selects; with `Shift` they extend the selection to it. At
+  a line end a word step goes to the next line's start, and back symmetrically. In the
+  editor a plain `Left`/`Right` with a selection now collapses it onto its left/right end,
+  as `widget.Entry` does, instead of stepping one rune from the focus, and a word step ends
+  the current undo typing run like every other caret move. No exported API changed.
+
 ### Security
 - **Pinned toolchain moves go1.26.8 -> go1.26.11.** govulncheck reported 11 reachable
   standard-library advisories against go1.26.8 (`net/http`, `net/textproto`, `crypto/tls`,
