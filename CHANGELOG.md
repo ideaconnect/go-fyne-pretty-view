@@ -12,6 +12,10 @@ the release checklist). Each release's section here is also its GitHub release b
 
 ## [Unreleased]
 
+_Nothing pending._
+
+## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
+
 ### Added
 - **Indent guides in the editor.** An editable widget (`WithEditable()`) now draws the same
   subtle vertical indent guides the read-only viewer does, one per indent level. The editor
@@ -698,7 +702,8 @@ guarded by `TestExportedSurfaceGolden`; see the README **Stability** section. Af
   search with reveal-into-folds, optional soft-wrap, and an opt-in toolbar — built to
   a hard memory budget (only viewport-many rows are ever live widgets).
 
-[Unreleased]: https://github.com/ideaconnect/go-fyne-pretty-view/compare/v2.7.0...HEAD
+[Unreleased]: https://github.com/ideaconnect/go-fyne-pretty-view/compare/v2.8.0...HEAD
+[v2.8.0]: https://github.com/ideaconnect/go-fyne-pretty-view/compare/v2.7.0...v2.8.0
 [v2.7.0]: https://github.com/ideaconnect/go-fyne-pretty-view/compare/v2.6.0-alpha...v2.7.0
 [v1.1.0-alpha]: https://github.com/ideaconnect/go-fyne-pretty-view/compare/v1.0.0-alpha...v1.1.0-alpha
 [v1.0.0-alpha]: https://github.com/ideaconnect/go-fyne-pretty-view/compare/v0.9.0-alpha...v1.0.0-alpha
