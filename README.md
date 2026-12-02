@@ -119,7 +119,7 @@ Requires **Go 1.26 or newer** (the floor set by the `golang.org/x/net` and
 and, on Linux, the OpenGL, X11 and Wayland headers (`libgl1-mesa-dev xorg-dev
 libwayland-dev libxkbcommon-dev` on Debian and Ubuntu). Wayland became a default
 backend in Fyne 2.8, so an untagged Linux build compiles both backends unless you pass
-`-tags x11`. The repo's own CI and release builds use Go 1.26.8 through the `toolchain`
+`-tags x11`. The repo's own CI and release builds use Go 1.26.11 through the `toolchain`
 directive in [go.mod](go.mod); consumers can build with their own Go 1.26 or newer
 (`GOTOOLCHAIN=local`). Upgrading from v1 is a one-line import path change, described in
 [MIGRATION.md](MIGRATION.md).

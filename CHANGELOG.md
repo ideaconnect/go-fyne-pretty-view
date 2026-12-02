@@ -12,7 +12,13 @@ the release checklist). Each release's section here is also its GitHub release b
 
 ## [Unreleased]
 
-_Nothing pending._
+### Security
+- **Pinned toolchain moves go1.26.8 -> go1.26.11.** govulncheck reported 11 reachable
+  standard-library advisories against go1.26.8 (`net/http`, `net/textproto`, `crypto/tls`,
+  `crypto/x509`: GO-2026-6603, -6605, -6607, -6608, -6610, -6611, -6612, -6613, -6617,
+  -6809, -6859), fixed across go1.26.9 to go1.26.11, so the CI vulncheck gate failed. The
+  module's `go 1.26.0` floor is unchanged; this only affects the repo's own CI and release
+  builds (consumers build with their own toolchain).
 
 ## [v2.7.0] - 2026-09-12 - first release without the alpha suffix: readable toolbar icons, Go 1.26, nightly fuzz fix
 

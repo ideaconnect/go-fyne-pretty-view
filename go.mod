@@ -2,7 +2,7 @@ module github.com/ideaconnect/go-fyne-pretty-view/v2
 
 go 1.26.0
 
-toolchain go1.26.8
+toolchain go1.26.11
 
 require (
 	fyne.io/fyne/v2 v2.8.1
