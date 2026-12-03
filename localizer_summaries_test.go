@@ -328,3 +328,92 @@ func TestSetLocalizerKeepsTheTopLineUnderSoftWrap(t *testing.T) {
 		t.Errorf("top line after returning to English = %d, want %d", got, target)
 	}
 }
+
+// TestSetLocalizerKeepsTheScrollOffsetWithoutWrap: under WrapNone a summary does not change
+// how many rows a line takes, so a view scrolled sideways and partway into its top row is at
+// the same offset after SetLocalizer, both the horizontal part and the part of the top row.
+func TestSetLocalizerKeepsTheScrollOffsetWithoutWrap(t *testing.T) {
+	members := make([]string, 40)
+	for i := range members {
+		members[i] = `"k` + strconv.Itoa(10+i) + `":{"a":"` + strings.Repeat("x", 120) + `"}`
+	}
+	pv, win := renderInWindow(t, []byte("{"+strings.Join(members, ",")+"}"), FormatJSON, 300, 200)
+	defer win.Close()
+	for i := 10; i < 50; i += 2 {
+		pv.doc.Fold(findFoldHead(pv.doc, `"k`+strconv.Itoa(i)+`"`)) // every other member collapsed
+	}
+	pv.Refresh()
+	want := fyne.NewPos(50, 20*pv.met.RowH+pv.met.RowH/2)
+	pv.r.scrollToOffset(want)
+	if got := pv.r.scroll.Offset; got != want {
+		t.Fatalf("fixture: could not scroll to %v (offset is %v)", want, got)
+	}
+
+	pv.SetLocalizer(fauxStrings())
+
+	if got := collapsedHeadTexts(pv.doc)[1]; got != `"k10": { I-one },` {
+		t.Fatalf("fixture: SetLocalizer did not rebuild the heads (k10 shows %q)", got)
+	}
+	got := pv.r.scroll.Offset
+	if d := got.X - want.X; d < -0.01 || d > 0.01 {
+		t.Errorf("horizontal offset after SetLocalizer = %v, want %v", got.X, want.X)
+	}
+	if d := got.Y - want.Y; d < -0.01 || d > 0.01 {
+		t.Errorf("vertical offset after SetLocalizer = %v, want %v (half a row into the top row)", got.Y, want.Y)
+	}
+}
+
+// TestSetLocalizerKeepsTheDocumentWhenASummaryPanics: a summary func that panics (a host's
+// catalog lookup that panics on a missing message) makes the rebuild fall back to raw text,
+// whose lines are not the ones the selection and the search hold. SetLocalizer keeps the
+// document it had, with its summaries, the selection and the search; the panic does not
+// reach the host, and a working localizer set afterwards still localizes the heads.
+func TestSetLocalizerKeepsTheDocumentWhenASummaryPanics(t *testing.T) {
+	pv, win := renderInWindow(t, []byte(pluralJSON), FormatJSON, 600, 400)
+	defer win.Close()
+	pv.Search(SearchQuery{Text: "1"})
+	first, last := pv.doc.LineAtRow(1), pv.doc.LineAtRow(pv.doc.TotalVisibleRows()-2)
+	pv.sel = selection{anchor: modelPos{first, 2}, focus: modelPos{last, 1}, active: true, placed: true}
+	oldDoc, sel, matches, active := pv.doc, pv.sel, pv.Matches(), pv.search.active
+	if len(matches) == 0 || last < 2 {
+		t.Fatal("fixture: the search must find something and the selection span several lines")
+	}
+
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("SetLocalizer let a panic reach the host: %v", r)
+			}
+		}()
+		pv.SetLocalizer(Strings{ItemsSummary: func(int) string { panic("missing message") }})
+	}()
+
+	if pv.doc != oldDoc {
+		t.Fatal("SetLocalizer replaced the document although the rebuild fell back to raw text")
+	}
+	assertHeads(t, "after a panicking ItemsSummary", pv, pluralHeads(model.ItemsSummary, model.ChildrenSummary)[FormatJSON])
+	if pv.sel != sel {
+		t.Errorf("selection after SetLocalizer = %+v, before %+v", pv.sel, sel)
+	}
+	if got := pv.Matches(); !reflect.DeepEqual(got, matches) || pv.search.active != active {
+		t.Errorf("search after SetLocalizer = %v (active %d), before %v (active %d)", got, pv.search.active, matches, active)
+	}
+
+	pv.SetLocalizer(fauxStrings())
+	assertHeads(t, "a working localizer afterwards", pv, fauxHeads[FormatJSON])
+}
+
+// TestSetLocalizerRebuildsInTheDocumentsFormat: the rebuild parses the source in the format
+// the document was built in, not in the widget's default format: XML loaded with an explicit
+// FormatXML into a viewer made with WithFormat(FormatJSON) is rebuilt as XML.
+func TestSetLocalizerRebuildsInTheDocumentsFormat(t *testing.T) {
+	pv := New(WithFormat(FormatJSON))
+	pv.SetData([]byte(pluralXML), FormatXML)
+
+	pv.SetLocalizer(fauxStrings())
+
+	if pv.doc.Format != FormatXML {
+		t.Errorf("format after SetLocalizer = %v, want XML", pv.doc.Format)
+	}
+	assertHeads(t, "XML in a viewer with WithFormat(FormatJSON)", pv, fauxHeads[FormatXML])
+}

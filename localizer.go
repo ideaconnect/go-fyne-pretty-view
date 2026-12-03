@@ -26,8 +26,9 @@ import (
 //
 // The fold summaries (ItemsSummary, ChildrenSummary) are written into the document when it
 // is built: by SetData, and again by SetLocalizer on a viewer whose document has folds.
-// Those two funcs run during that build, once per fold head, and must not panic: the build
-// recovers from a panic by showing the source as raw text, and reports no parse error.
+// Those two funcs run during that build, once per fold head, and must not panic: SetData
+// recovers from a panic by showing the source as raw text, and reports no parse error;
+// SetLocalizer leaves the document as it was, with the previous summaries.
 //
 // The bundled controls do not read the set yet: they still show the built-in English texts.
 type Strings struct {
@@ -226,7 +227,12 @@ func (pv *PrettyView) relocalizeSummaries() {
 	}
 	top, shown := pv.viewTop()
 	nd := parse.ParseWithColorizer(old.Src, old.Format, pv.cfg.collapseDepth, pv.cfg.tabWidth, pv.cfg.colorizer, pv.summaries())
-	nd.CopyFoldState(old)
+	// The same source in the same format builds the same nodes and lines, so the copy
+	// refuses only when the build fell back to raw text: a summary func panicked. The
+	// selection and the search hold the old document's lines, so keep that document.
+	if !nd.CopyFoldState(old) {
+		return
+	}
 	pv.doc = nd
 	pv.Refresh()
 	if shown {

@@ -33,7 +33,8 @@ the release checklist). Each release's section here is also its GitHub release b
   and the line at the top of the view; it does not fire `SetOnDataChanged`. On an editable
   widget, raw text or a document without folds it rebuilds nothing. Without a localizer the
   built document is byte-identical to before. The summary funcs run during the build and
-  must not panic: the build would show the source as raw text.
+  must not panic: `SetData` would show the source as raw text, and `SetLocalizer` leaves
+  the document as it was, with the previous summaries.
 - **Translatable-string inventory** (`docs/I18N.md`): every user-facing string the
   widget renders, with a stable message key and a class (chrome, pluralized summary,
   keep-literal, or explicitly not ours), plus the decisions that keep i18n out of the
