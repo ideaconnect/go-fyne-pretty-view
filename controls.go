@@ -1,7 +1,7 @@
 package prettyview
 
 import (
-	"fmt"
+	"errors"
 	"image/color"
 	"io"
 
@@ -79,13 +79,15 @@ func NewToolbar(pv *PrettyView, cfg ToolbarConfig) fyne.CanvasObject {
 	st := iconStyle{idle: cfg.IconColor, active: cfg.ActiveIconColor}
 	left := container.NewHBox()
 	if cfg.ShowOpen && (cfg.OnOpen != nil || cfg.Window != nil) {
-		left.Add(iconBtn(iconFolder(st.idle), "Open file…", func() {
+		openBtn := iconBtn(iconFolder(st.idle), pv.activeStrings().OpenFile, func() {
 			if cfg.OnOpen != nil {
 				cfg.OnOpen()
 				return
 			}
 			ShowOpenDialog(pv, cfg.Window)
-		}))
+		})
+		pv.addOnLocalizerChangedHook(func() { openBtn.SetToolTip(pv.activeStrings().OpenFile) })
+		left.Add(openBtn)
 	}
 	if cfg.ShowFormat {
 		left.Add(NewFormatSelect(pv))
@@ -140,10 +142,14 @@ func iconLabel(icon fyne.Resource, tip string) *ttwidget.Button {
 func NewFoldButtons(pv *PrettyView) fyne.CanvasObject { return newFoldButtons(pv, iconStyle{}) }
 
 func newFoldButtons(pv *PrettyView, st iconStyle) fyne.CanvasObject {
-	return container.NewHBox(
-		iconBtn(iconExpand(st.idle), "Expand all", pv.ExpandAll),
-		iconBtn(iconCollapse(st.idle), "Collapse all", pv.CollapseAll),
-	)
+	expand := iconBtn(iconExpand(st.idle), pv.activeStrings().ExpandAll, pv.ExpandAll)
+	collapse := iconBtn(iconCollapse(st.idle), pv.activeStrings().CollapseAll, pv.CollapseAll)
+	pv.addOnLocalizerChangedHook(func() {
+		s := pv.activeStrings()
+		expand.SetToolTip(s.ExpandAll)
+		collapse.SetToolTip(s.CollapseAll)
+	})
+	return container.NewHBox(expand, collapse)
 }
 
 // NewWrapToggle returns a wrap-text icon toggle bound to pv: it flips between
@@ -173,7 +179,7 @@ func newWrapToggle(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 		return off
 	}
 	var btn *ttwidget.Button
-	btn = iconBtn(iconFor(), "Toggle soft-wrap", func() {
+	btn = iconBtn(iconFor(), pv.activeStrings().ToggleSoftWrap, func() {
 		if pv.Wrap() == WrapWord {
 			pv.SetWrap(WrapNone)
 		} else {
@@ -184,6 +190,7 @@ func newWrapToggle(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 		btn.Refresh()
 	})
 	btn.Importance = wrapImportance(pv)
+	pv.addOnLocalizerChangedHook(func() { btn.SetToolTip(pv.activeStrings().ToggleSoftWrap) })
 	return btn
 }
 
@@ -226,7 +233,6 @@ type searchEntry struct {
 func newSearchEntry() *searchEntry {
 	e := &searchEntry{}
 	e.ExtendBaseWidget(e)
-	e.SetPlaceHolder("search…")
 	return e
 }
 
@@ -278,6 +284,7 @@ func NewSearchBar(pv *PrettyView) fyne.CanvasObject { return newSearchBar(pv, ic
 
 func newSearchBar(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 	entry := newSearchEntry()
+	entry.SetPlaceHolder(pv.activeStrings().SearchPlaceholder)
 	// A canvas.Text (not a widget.Label) for the match counter: a Label's inner
 	// padding would make the entry→counter gap wider than the gap between the nav
 	// buttons. Centered so it lines up vertically with the buttons.
@@ -293,22 +300,19 @@ func newSearchBar(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 	}
 
 	update := func() {
+		s := pv.activeStrings()
 		if pv.SearchError() != nil {
-			count.Text = "bad regex" // an invalid SearchRegex pattern (see SearchError)
+			count.Text = s.BadRegex // an invalid SearchRegex pattern (see SearchError)
 			count.Refresh()
 			return
 		}
 		active, total, capped := pv.SearchStatus()
-		switch {
-		case total == 0 && entry.Text == "":
+		if total == 0 && entry.Text == "" {
 			count.Text = ""
-		case total == 0:
-			count.Text = "0/0"
-		case capped:
-			count.Text = fmt.Sprintf("%d/%d+", active, total)
-		default:
-			count.Text = fmt.Sprintf("%d/%d", active, total)
+			count.Refresh()
+			return
 		}
+		count.Text = s.MatchCount(active, total, capped)
 		count.Refresh()
 	}
 	entry.OnChanged = func(string) { pv.searchDebounced(query()) }
@@ -358,7 +362,7 @@ func newSearchBar(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 		}
 	})
 	caseBtn.Importance = widget.LowImportance
-	caseBtn.SetToolTip("Case-sensitive")
+	caseBtn.SetToolTip(pv.activeStrings().CaseSensitive)
 	regexBtn = ttwidget.NewButton(".*", func() {
 		useRegex = !useRegex
 		regexBtn.Importance = toggleImportance(useRegex)
@@ -368,14 +372,26 @@ func newSearchBar(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 		}
 	})
 	regexBtn.Importance = widget.LowImportance
-	regexBtn.SetToolTip("Regular expression")
+	regexBtn.SetToolTip(pv.activeStrings().RegularExpression)
 
-	prev := iconBtn(iconArrowUp(st.idle), "Previous match", pv.SearchPrev)
-	next := iconBtn(iconArrowDown(st.idle), "Find next", pv.SearchNext)
+	prev := iconBtn(iconArrowUp(st.idle), pv.activeStrings().PreviousMatch, pv.SearchPrev)
+	next := iconBtn(iconArrowDown(st.idle), pv.activeStrings().FindNext, pv.SearchNext)
+	searchLabel := iconLabel(iconSearch(st.idle), pv.activeStrings().Search)
+
+	pv.addOnLocalizerChangedHook(func() {
+		s := pv.activeStrings()
+		entry.SetPlaceHolder(s.SearchPlaceholder)
+		caseBtn.SetToolTip(s.CaseSensitive)
+		regexBtn.SetToolTip(s.RegularExpression)
+		prev.SetToolTip(s.PreviousMatch)
+		next.SetToolTip(s.FindNext)
+		searchLabel.SetToolTip(s.Search)
+		update()
+	})
 
 	// The entry expands (Border center); the counter, toggles and nav buttons sit in
 	// one HBox so the inter-control gaps are all one padding wide.
-	return container.NewBorder(nil, nil, iconLabel(iconSearch(st.idle), "Search"),
+	return container.NewBorder(nil, nil, searchLabel,
 		container.NewHBox(container.NewCenter(count), caseBtn, regexBtn, prev, next), entry)
 }
 
@@ -437,10 +453,11 @@ func loadFromReader(pv *PrettyView, win fyne.Window, rc fyne.URIReadCloser, err 
 		return
 	}
 	if tooLarge {
+		s := pv.activeStrings()
 		if pv.cfg.maxInputBytes > 0 {
-			dialog.ShowError(fmt.Errorf("file exceeds the %d-byte limit set via WithMaxInputBytes", cap), win)
+			dialog.ShowError(errors.New(s.FileTooLarge(cap)), win)
 		} else {
-			dialog.ShowError(fmt.Errorf("file exceeds the bundled picker's default %d-byte limit; set WithMaxInputBytes to change it", cap), win)
+			dialog.ShowError(errors.New(s.FileTooLargeDefault(cap)), win)
 		}
 		return
 	}
