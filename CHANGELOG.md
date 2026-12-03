@@ -12,7 +12,14 @@ the release checklist). Each release's section here is also its GitHub release b
 
 ## [Unreleased]
 
-_Nothing pending._
+### Added
+- **Translatable-string inventory** (`docs/I18N.md`): every user-facing string the
+  widget renders, with a stable message key and a class (chrome, pluralized summary,
+  keep-literal, or explicitly not ours), plus the decisions that keep i18n out of the
+  content. `i18n_inventory_test.go` fails if a UI string literal is added to
+  `controls.go`, `widget_input.go`, `row.go` or `internal/model/summary.go` without a
+  matching row, or if a row stops matching a literal in the file it names. No behavior
+  change; this is docs and a guard test only.
 
 ## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
 
