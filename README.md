@@ -606,6 +606,7 @@ analysis) is in [docs/DESIGN.md](docs/DESIGN.md).
 | [WORKFLOWS.md](WORKFLOWS.md) | How to build, run, test, benchmark, release, and extend (parsers, colors). |
 | [docs/DESIGN.md](docs/DESIGN.md) | The architecture and the adversarial risk analysis. |
 | [docs/PERFORMANCE.md](docs/PERFORMANCE.md) | Performance review: hot paths, benchmarks, measured deltas. |
+| [docs/I18N.md](docs/I18N.md) | The translatable-string inventory: every user-facing string, its message key and class. |
 | [CODE_BIBLE.md](CODE_BIBLE.md) | The binding engineering rules: memory bound, tests that fail on regressions, coverage above 95%, API stability. |
 | [HUMANS.md](HUMANS.md) | Onboarding and contribution guide. |
 | [AGENTS.md](AGENTS.md) | Brief for AI coding agents: invariants to preserve, conventions. |
