@@ -83,6 +83,7 @@ type config struct {
 	undoLimit     int         // cap on undo history entries (default 200)
 	themeOverride map[fyne.ThemeVariant]Theme
 	colorizer     Colorizer // host grammar for FormatRaw text (WithColorizer); nil = monochrome
+	strings       Strings   // active chrome/summary texts (WithLocalizer, SetLocalizer); always resolved, no zero field
 }
 
 // setThemeOverride merges t's non-nil fields into the per-variant override, so
@@ -106,6 +107,7 @@ func defaultConfig() config {
 		indentStep:    16,
 		input:         defaultInputConfig(),
 		undoLimit:     200,
+		strings:       DefaultStrings(),
 	}
 }
 

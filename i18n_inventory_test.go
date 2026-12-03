@@ -19,6 +19,7 @@ var i18nFiles = []string{
 	"controls.go",
 	"widget_input.go",
 	"row.go",
+	"localizer.go",
 	"internal/model/summary.go",
 }
 

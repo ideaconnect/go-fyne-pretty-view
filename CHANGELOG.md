@@ -13,13 +13,25 @@ the release checklist). Each release's section here is also its GitHub release b
 ## [Unreleased]
 
 ### Added
+- **Localization seam: `Strings`, `DefaultStrings()`, `WithLocalizer`, `SetLocalizer`.**
+  `Strings` is a struct with one field per key of `docs/I18N.md`'s chrome and summary
+  tables (20 keys): 15 text fields for the tooltips, placeholder, context menu and the
+  bad-regex counter, and func fields for the keys that take numbers (`FileTooLarge`,
+  `FileTooLargeDefault`, `MatchCount`, `ItemsSummary`, `ChildrenSummary`), so a host applies
+  its own plural rules. `DefaultStrings()` returns the current English texts. A zero field
+  falls back to English, and `WithLocalizer`/`SetLocalizer` replace the active set rather
+  than merging with the previous one, so `SetLocalizer(Strings{})` returns to English. The
+  host owns the language this way: Fyne's `lang` package keeps its bundle and localizer in
+  package globals, so translations a library added there would change the host's catalog.
+  The bundled controls and the fold summaries do not read the seam yet, so nothing on
+  screen changes.
 - **Translatable-string inventory** (`docs/I18N.md`): every user-facing string the
   widget renders, with a stable message key and a class (chrome, pluralized summary,
   keep-literal, or explicitly not ours), plus the decisions that keep i18n out of the
   content. `i18n_inventory_test.go` fails if a UI string literal is added to
-  `controls.go`, `widget_input.go`, `row.go` or `internal/model/summary.go` without a
-  matching row, or if a row stops matching a literal in the file it names. No behavior
-  change; this is docs and a guard test only.
+  `controls.go`, `widget_input.go`, `row.go`, `localizer.go` or
+  `internal/model/summary.go` without a matching row, or if a row stops matching a literal
+  in the file it names. No behavior change; this is docs and a guard test only.
 
 ## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
 

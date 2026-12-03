@@ -32,6 +32,7 @@ prettyview const SearchPlain SearchMode = iota
 prettyview const SearchRegex
 prettyview const WrapNone WrapMode = iota
 prettyview const WrapWord
+prettyview func DefaultStrings() Strings
 prettyview func DefaultToolbarConfig(win fyne.Window) ToolbarConfig
 prettyview func New(opts ...Option) *PrettyView
 prettyview func NewFoldButtons(pv *PrettyView) fyne.CanvasObject
@@ -48,6 +49,7 @@ prettyview func WithFormat(f Format) Option
 prettyview func WithIndentStep(px float32) Option
 prettyview func WithInputConfig(c InputConfig) Option
 prettyview func WithLineNumbers() Option
+prettyview func WithLocalizer(s Strings) Option
 prettyview func WithMaxInputBytes(n int) Option
 prettyview func WithSearchConfig(s SearchConfig) Option
 prettyview func WithSyntaxColors(v fyne.ThemeVariant, s SyntaxColors) Option
@@ -104,6 +106,7 @@ prettyview method (*PrettyView) SetData(src []byte, format Format)
 prettyview method (*PrettyView) SetDefaultCollapseDepth(depth int)
 prettyview method (*PrettyView) SetHostShortcuts(shortcuts map[string]func())
 prettyview method (*PrettyView) SetInputConfig(c InputConfig)
+prettyview method (*PrettyView) SetLocalizer(s Strings)
 prettyview method (*PrettyView) SetOnChanged(fn func(string))
 prettyview method (*PrettyView) SetOnDataChanged(fn func())
 prettyview method (*PrettyView) SetOnSearchChanged(fn func())
@@ -137,6 +140,7 @@ prettyview type PrettyView struct { embeds widget.BaseWidget }
 prettyview type SearchConfig struct { DebounceFor time.Duration; MaxMatches int; MinQueryLen int }
 prettyview type SearchMode uint8
 prettyview type SearchQuery struct { CaseSensitive bool; Mode SearchMode; Text string }
+prettyview type Strings struct { BadRegex string; CaseSensitive string; ChildrenSummary func(n int) string; CollapseAll string; Copy string; CopyKeyPath string; CopySubtree string; ExpandAll string; FileTooLarge func(limit int) string; FileTooLargeDefault func(limit int) string; FindNext string; ItemsSummary func(n int) string; MatchCount func(active, total int, capped bool) string; OpenFile string; PreviousMatch string; RegularExpression string; Search string; SearchPlaceholder string; SelectAll string; ToggleSoftWrap string }
 prettyview type SyntaxColors struct { Attr color.Color; Bool color.Color; Comment color.Color; Key color.Color; Null color.Color; Number color.Color; Punct color.Color; String color.Color; Tag color.Color }
 prettyview type Theme struct { ActiveMatch color.Color; Attr color.Color; Bool color.Color; Comment color.Color; Foreground color.Color; IndentGuide color.Color; Key color.Color; Match color.Color; Null color.Color; Number color.Color; Punct color.Color; Selection color.Color; String color.Color; Summary color.Color; Tag color.Color }
 prettyview type ToolbarConfig struct { ActiveIconColor color.Color; IconColor color.Color; OnOpen func(); ShowExpandCollapse bool; ShowFormat bool; ShowOpen bool; ShowSearch bool; ShowWrap bool; Window fyne.Window }

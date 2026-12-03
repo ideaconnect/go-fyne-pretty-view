@@ -2,16 +2,18 @@ package model
 
 import "strconv"
 
-// itemsSummary renders the collapsed-state count for JSON objects/arrays.
-func itemsSummary(n int) string {
+// ItemsSummary renders the collapsed-state count for JSON objects/arrays. It is the
+// English default of the root package's Strings.ItemsSummary.
+func ItemsSummary(n int) string {
 	if n == 1 {
 		return "1 item"
 	}
 	return strconv.Itoa(n) + " items"
 }
 
-// childrenSummary renders the collapsed-state count for XML/HTML elements.
-func childrenSummary(n int) string {
+// ChildrenSummary renders the collapsed-state count for XML/HTML elements. It is the
+// English default of the root package's Strings.ChildrenSummary.
+func ChildrenSummary(n int) string {
 	if n == 1 {
 		return "1 child"
 	}
@@ -22,8 +24,8 @@ func childrenSummary(n int) string {
 func summaryFor(k Kind, childCount int) string {
 	switch k {
 	case KindElement:
-		return childrenSummary(childCount)
+		return ChildrenSummary(childCount)
 	default:
-		return itemsSummary(childCount)
+		return ItemsSummary(childCount)
 	}
 }
