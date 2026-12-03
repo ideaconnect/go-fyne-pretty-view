@@ -23,8 +23,17 @@ the release checklist). Each release's section here is also its GitHub release b
   than merging with the previous one, so `SetLocalizer(Strings{})` returns to English. The
   host owns the language this way: Fyne's `lang` package keeps its bundle and localizer in
   package globals, so translations a library added there would change the host's catalog.
-  The bundled controls and the fold summaries do not read the seam yet, so nothing on
-  screen changes.
+  The bundled controls do not read the seam yet.
+- **Localized fold summaries.** The collapsed-fold summaries (`{ 2 items }`,
+  `<a> 1 child </a>`) now come from the active `Strings` set: `ItemsSummary` for JSON/JSONC
+  objects and arrays, `ChildrenSummary` for XML/HTML elements, so the plural rule is the
+  host's. `New(WithLocalizer(s))` followed by `SetData` builds them with `s`; `SetLocalizer`
+  on a viewer whose document has folds builds the document again from its source (one parse
+  per call, the cost of a `SetData`) and keeps every fold's state, the selection, the search
+  and the line at the top of the view; it does not fire `SetOnDataChanged`. On an editable
+  widget, raw text or a document without folds it rebuilds nothing. Without a localizer the
+  built document is byte-identical to before. The summary funcs run during the build and
+  must not panic: the build would show the source as raw text.
 - **Translatable-string inventory** (`docs/I18N.md`): every user-facing string the
   widget renders, with a stable message key and a class (chrome, pluralized summary,
   keep-literal, or explicitly not ours), plus the decisions that keep i18n out of the

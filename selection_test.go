@@ -2,6 +2,7 @@ package prettyview
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -224,11 +225,22 @@ func TestCopyAfterCollapseIsWYSIWYG(t *testing.T) {
 	pv.sel = selection{anchor: modelPos{first, 0}, focus: modelPos{last, pv.doc.LineRuneLen(last)}, active: true}
 
 	got := pv.SelectedText()
-	if !strings.Contains(got, "1 item") {
+	if !strings.Contains(got, DefaultStrings().ItemsSummary(1)) {
 		t.Errorf("collapsed copy should contain the summary; got:\n%s", got)
 	}
 	if strings.Contains(got, `"x": 1`) {
 		t.Errorf("collapsed copy must NOT contain hidden children; got:\n%s", got)
+	}
+
+	// With a localizer the copy carries the localized summary: SetLocalizer keeps the fold
+	// and the selection, and the copy reads the rebuilt head.
+	pv.SetLocalizer(Strings{ItemsSummary: func(n int) string { return strconv.Itoa(n) + " élément" }})
+	got = pv.SelectedText()
+	if want := `"a": { 1 élément },`; !strings.Contains(got, want) {
+		t.Errorf("localized collapsed copy should contain %q; got:\n%s", want, got)
+	}
+	if strings.Contains(got, DefaultStrings().ItemsSummary(1)) || strings.Contains(got, `"x": 1`) {
+		t.Errorf("localized collapsed copy must show neither the English summary nor hidden children; got:\n%s", got)
 	}
 }
 

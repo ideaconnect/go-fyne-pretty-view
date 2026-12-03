@@ -166,12 +166,20 @@ func parserFor(f Format) Parser {
 // Parse parses src under format (FormatAuto detects). On a structured parse
 // failure it falls back to a raw document so content always displays. The optional
 // tabWidth (default 4) sets how raw-mode tabs are expanded to the monospace grid;
-// it is variadic so the many internal callers that don't care can omit it.
-func Parse(src []byte, format Format, collapseDepth int, tabWidth ...int) (doc *model.Document) {
+// it is variadic so the many internal callers that don't care can omit it. Fold heads
+// get the English summaries; the display path sets others through ParseWithColorizer.
+func Parse(src []byte, format Format, collapseDepth int, tabWidth ...int) *model.Document {
 	tw := 4
 	if len(tabWidth) > 0 && tabWidth[0] > 0 {
 		tw = tabWidth[0]
 	}
+	return parseWith(src, format, collapseDepth, tw, model.Summaries{})
+}
+
+// parseWith is Parse with a resolved tab width and the summary funcs a structured build
+// writes its collapsed fold heads with (model.Builder.SetSummaries). Only the structured
+// build has fold heads; the raw splitter and the fallbacks ignore s.
+func parseWith(src []byte, format Format, collapseDepth, tw int, s model.Summaries) (doc *model.Document) {
 	src = stripBOM(src) // before AutoDetect and NewBuilder, so SrcSeg offsets stay aligned
 	// The model stores every byte offset as uint32 (Segment.Start/End, Node.SrcStart
 	// /SrcEnd). A source past 4 GiB would wrap those casts into corrupt ranges that
@@ -200,6 +208,7 @@ func Parse(src []byte, format Format, collapseDepth int, tabWidth ...int) (doc *
 		return parseRaw(src, collapseDepth, tw)
 	}
 	b := model.NewBuilder(src, format, collapseDepth)
+	b.SetSummaries(s)
 	if err := safeParse(p, src, b); err != nil {
 		return parseRaw(src, collapseDepth, tw)
 	}

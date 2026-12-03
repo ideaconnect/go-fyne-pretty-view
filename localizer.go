@@ -3,7 +3,9 @@ package prettyview
 import (
 	"fmt"
 
+	"fyne.io/fyne/v2"
 	"github.com/ideaconnect/go-fyne-pretty-view/v2/internal/model"
+	"github.com/ideaconnect/go-fyne-pretty-view/v2/internal/parse"
 )
 
 // Strings is the set of user-facing texts of the widget's chrome (toolbar and search-bar
@@ -22,8 +24,12 @@ import (
 // may translate only some keys. The func fields own their plural and number formatting:
 // a host applies its own language's rules to the count.
 //
-// The set is stored, but the bundled controls and the fold summaries do not read it yet:
-// they still show the built-in English texts.
+// The fold summaries (ItemsSummary, ChildrenSummary) are written into the document when it
+// is built: by SetData, and again by SetLocalizer on a viewer whose document has folds.
+// Those two funcs run during that build, once per fold head, and must not panic: the build
+// recovers from a panic by showing the source as raw text, and reports no parse error.
+//
+// The bundled controls do not read the set yet: they still show the built-in English texts.
 type Strings struct {
 	OpenFile       string // tooltip of the toolbar's open-file button
 	ExpandAll      string // tooltip of the expand-all button
@@ -171,6 +177,14 @@ func WithLocalizer(s Strings) Option {
 // whole set: a field s leaves zero shows the English default, never the previous
 // localizer's text, and SetLocalizer(Strings{}) returns to English. Call it on the Fyne
 // goroutine.
+//
+// The fold summaries are part of the built document, so on a read-only viewer whose
+// document has folds the call builds the document again from its source with the new
+// summaries: one parse of the source per call, the cost of a SetData. It is a language
+// switch, not a new document: every fold keeps its state, the selection, the search and
+// the line at the top of the view are kept, and the SetOnDataChanged callback does not
+// fire. An editable widget, raw text and a document without folds show no summary, so the
+// call rebuilds nothing there: the buffer, the caret and the undo history stay as they are.
 func (pv *PrettyView) SetLocalizer(s Strings) {
 	pv.cfg.strings = s.resolve()
 	for _, h := range pv.onLocalizerChangedHooks {
@@ -186,4 +200,76 @@ func (pv *PrettyView) activeStrings() Strings { return pv.cfg.strings }
 // addOnDataChangedHook).
 func (pv *PrettyView) addOnLocalizerChangedHook(fn func()) {
 	pv.onLocalizerChangedHooks = append(pv.onLocalizerChangedHooks, fn)
+}
+
+// summaries returns the active set's fold-summary funcs, for a structured build.
+func (pv *PrettyView) summaries() model.Summaries {
+	s := pv.activeStrings()
+	return model.Summaries{Items: s.ItemsSummary, Children: s.ChildrenSummary}
+}
+
+// relocalizeSummaries is the SetLocalizer hook that rewrites the collapsed fold summaries
+// of a read-only document with folds (see SetLocalizer). The summaries live in the arenas,
+// which stay immutable after the build (DECISION V2-1 in docs/DESIGN.md), so it builds a
+// fresh document from the same source, in the format and with the options SetData used,
+// and carries the fold state over node by node. The selection and the search stay as they
+// are: both are line and column positions, line indices do not change for the same source,
+// and the search scans the expanded lines, which hold no summary. A selection column past
+// the end of a shorter summary is clamped where it is read (snap, selectedText). The parse
+// status stays too (same source), and no data-changed hook runs.
+func (pv *PrettyView) relocalizeSummaries() {
+	old := pv.doc
+	// An editable widget shows its buffer through a projection of leaves only; the explicit
+	// check keeps a structured build from ever replacing that projection.
+	if pv.cfg.editable || !hasFoldHead(old) {
+		return
+	}
+	top, shown := pv.viewTop()
+	nd := parse.ParseWithColorizer(old.Src, old.Format, pv.cfg.collapseDepth, pv.cfg.tabWidth, pv.cfg.colorizer, pv.summaries())
+	nd.CopyFoldState(old)
+	pv.doc = nd
+	pv.Refresh()
+	if shown {
+		pv.restoreViewTop(top)
+	}
+}
+
+// hasFoldHead reports whether d has a foldable node, i.e. a collapsed summary to show.
+func hasFoldHead(d *model.Document) bool {
+	for i := range d.Lines {
+		if d.Lines[i].Fold != model.NoNode {
+			return true
+		}
+	}
+	return false
+}
+
+// topOfView is the position at the top of the viewport: a display line, the visual sub-row
+// of that line (soft-wrap), how far into that row the view starts, and the horizontal
+// offset.
+type topOfView struct {
+	line, sub int32
+	dy, x     float32
+}
+
+// viewTop records the position at the top of the viewport. It reports false before the
+// widget is shown.
+func (pv *PrettyView) viewTop() (topOfView, bool) {
+	if pv.r == nil || pv.met.RowH <= 0 {
+		return topOfView{}, false
+	}
+	off := pv.r.scroll.Offset
+	row := int32(off.Y / pv.met.RowH)
+	line, sub := pv.doc.LineAndSubRowAtRow(row)
+	return topOfView{line: line, sub: sub, dy: off.Y - float32(row)*pv.met.RowH, x: off.X}, true
+}
+
+// restoreViewTop scrolls t's position back to the top of the viewport after a rebuild that
+// may have changed how many visual rows the lines above it take: under soft-wrap a longer
+// summary can wrap a collapsed head onto one more row, and a shorter one can leave the line
+// fewer sub-rows than t.sub. container.Scroll.ScrollToOffset clamps the offset to the
+// content.
+func (pv *PrettyView) restoreViewTop(t topOfView) {
+	sub := min(t.sub, pv.doc.RowsOfLine(t.line)-1)
+	pv.r.scrollToOffset(fyne.NewPos(t.x, float32(pv.doc.RowOfLine(t.line)+sub)*pv.met.RowH+t.dy))
 }

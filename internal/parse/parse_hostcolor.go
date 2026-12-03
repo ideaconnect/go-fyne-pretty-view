@@ -87,27 +87,29 @@ func sanitizeSpans(dst []colorSpan, raw []model.ColorSpan, n int) []colorSpan {
 
 func byStart(a, b model.ColorSpan) int { return cmp.Compare(a.Start, b.Start) }
 
-// ParseWithColorizer is Parse plus an optional host colorizer for raw text: when c is
+// ParseWithColorizer is Parse plus an optional host colorizer for raw text and the summary
+// funcs for a structured build's fold heads; it is the display path's entry. When c is
 // non-nil and the format (after auto-detection) has no structured parser, src is split into
 // raw lines exactly as Parse would (tabs expanded to tabWidth, a trailing CR trimmed) and
-// colored by c's spans. Any other case is exactly Parse. A structured format whose parse
-// fails still falls back to plain raw: the host grammar is not applied to text the host did
-// not declare raw.
-func ParseWithColorizer(src []byte, format Format, collapseDepth, tabWidth int, c Colorizer) *model.Document {
+// colored by c's spans. Any other case is Parse with the fold heads written by s (a nil
+// field of s keeps the English text). A structured format whose parse fails still falls
+// back to plain raw: the host grammar is not applied to text the host did not declare raw.
+// Raw text has no fold heads, so s reaches only the structured build.
+func ParseWithColorizer(src []byte, format Format, collapseDepth, tabWidth int, c Colorizer, s model.Summaries) *model.Document {
+	if tabWidth < 1 {
+		tabWidth = 4
+	}
 	if c == nil {
-		return Parse(src, format, collapseDepth, tabWidth)
+		return parseWith(src, format, collapseDepth, tabWidth, s)
 	}
 	src = stripBOM(src)
 	if format == FormatAuto {
 		format = AutoDetect(src)
 	}
 	if parserFor(format) != nil {
-		return Parse(src, format, collapseDepth, tabWidth)
+		return parseWith(src, format, collapseDepth, tabWidth, s)
 	}
 	src = clampEditableSrc(src) // the same uint32 offset ceiling Parse applies
-	if tabWidth < 1 {
-		tabWidth = 4
-	}
 	spans := newHostColor(c).spansFor(src)
 	b := model.NewBuilder(src, FormatRaw, collapseDepth)
 	var scratch []model.Seg

@@ -196,6 +196,8 @@ func New(opts ...Option) *PrettyView {
 		pv.buf = model.NewTextBuffer(pv.doc.Src)
 		pv.hist.limit = pv.cfg.undoLimit
 	}
+	// A language switch rewrites the collapsed fold summaries of a loaded viewer.
+	pv.addOnLocalizerChangedHook(pv.relocalizeSummaries)
 	pv.ExtendBaseWidget(pv)
 	return pv
 }
@@ -236,7 +238,7 @@ func (pv *PrettyView) SetData(src []byte, format Format) {
 		pv.reprojectRaw()
 		pv.setParseStatus(pv.statusFor(nil, pv.buf.Bytes())) // initial validity for the gutter/status
 	} else {
-		pv.doc = parse.ParseWithColorizer(src, format, pv.cfg.collapseDepth, pv.cfg.tabWidth, pv.cfg.colorizer)
+		pv.doc = parse.ParseWithColorizer(src, format, pv.cfg.collapseDepth, pv.cfg.tabWidth, pv.cfg.colorizer, pv.summaries())
 		// Surface validity to read-only hosts too: a tolerant parse that recovered errors
 		// (KindError markers) or a forced format that fell back to raw is otherwise visible
 		// only as on-screen tint, unreachable by host code (#87). Mirrors the editable branch.

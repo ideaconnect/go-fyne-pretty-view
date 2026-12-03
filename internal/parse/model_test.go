@@ -94,9 +94,9 @@ func TestSummaries(t *testing.T) {
 	d := Parse([]byte(`{"info":{"title":"Tiny","version":"1.0"},"list":[1,2,3],"one":{"x":1}}`), FormatJSON, 0)
 
 	cases := map[string]string{
-		`"info"`: `"info": { 2 items },`,
-		`"list"`: `"list": [ 3 items ],`,
-		`"one"`:  `"one": { 1 item }`, // last member, no trailing comma
+		`"info"`: `"info": { ` + model.ItemsSummary(2) + ` },`,
+		`"list"`: `"list": [ ` + model.ItemsSummary(3) + ` ],`,
+		`"one"`:  `"one": { ` + model.ItemsSummary(1) + ` }`, // last member, no trailing comma
 	}
 	for key, want := range cases {
 		id := findFoldHead(d, key)
