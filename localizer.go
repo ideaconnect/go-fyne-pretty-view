@@ -30,7 +30,8 @@ import (
 // recovers from a panic by showing the source as raw text, and reports no parse error;
 // SetLocalizer leaves the document as it was, with the previous summaries.
 //
-// The bundled controls do not read the set yet: they still show the built-in English texts.
+// MatchCount, FileTooLarge and FileTooLargeDefault run on the Fyne goroutine whenever a
+// control shows their text; they must not panic either, and nothing recovers from them.
 type Strings struct {
 	OpenFile       string // tooltip of the toolbar's open-file button
 	ExpandAll      string // tooltip of the expand-all button
@@ -178,6 +179,11 @@ func WithLocalizer(s Strings) Option {
 // whole set: a field s leaves zero shows the English default, never the previous
 // localizer's text, and SetLocalizer(Strings{}) returns to English. Call it on the Fyne
 // goroutine.
+//
+// Every built control that registered an addOnLocalizerChangedHook refreshes: tooltips,
+// the search placeholder and the match counter. A file-picker error dialog already on
+// screen, and an open context menu, keep the text they were shown with; only the next
+// open or right-click reads the new set.
 //
 // The fold summaries are part of the built document, so on a read-only viewer whose
 // document has folds the call builds the document again from its source with the new

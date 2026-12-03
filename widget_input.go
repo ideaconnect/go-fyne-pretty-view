@@ -193,10 +193,11 @@ func (pv *PrettyView) nodeKeyText(n model.NodeID) string {
 // cheap ordered() predicate, not SelectedText, so opening the menu over a
 // select-all of a multi-megabyte document does not materialize the whole string.
 func (pv *PrettyView) contextMenu(node model.NodeID) *fyne.Menu {
+	s := pv.activeStrings()
 	_, _, hasSelection := pv.ordered()
 	empty := pv.doc == nil || pv.doc.TotalVisibleRows() == 0
 
-	copyItem := fyne.NewMenuItem("Copy", pv.CopySelection)
+	copyItem := fyne.NewMenuItem(s.Copy, pv.CopySelection)
 	copyItem.Disabled = !hasSelection
 	copyItem.Shortcut = &fyne.ShortcutCopy{}
 
@@ -207,19 +208,19 @@ func (pv *PrettyView) contextMenu(node model.NodeID) *fyne.Menu {
 	// line's Owner, so unlike CopySubtree(byteOffset) it works for every format.
 	if !empty && node != model.NoNode && node != 0 {
 		n := node
-		items = append(items, fyne.NewMenuItem("Copy subtree", func() {
+		items = append(items, fyne.NewMenuItem(s.CopySubtree, func() {
 			pv.setClipboard(pv.subtreeText(n))
 		}))
 		// "Copy key path" (JSON/JSONC) gives the JSONPath-style accessor of the node,
 		// e.g. $.users[2].name, walking Parent links in the node arena.
 		if pv.Format() == FormatJSON || pv.Format() == FormatJSONC {
-			items = append(items, fyne.NewMenuItem("Copy key path", func() {
+			items = append(items, fyne.NewMenuItem(s.CopyKeyPath, func() {
 				pv.setClipboard(pv.keyPath(n))
 			}))
 		}
 	}
 
-	selectAll := fyne.NewMenuItem("Select all", pv.SelectAll)
+	selectAll := fyne.NewMenuItem(s.SelectAll, pv.SelectAll)
 	selectAll.Disabled = empty
 	selectAll.Shortcut = &fyne.ShortcutSelectAll{}
 	items = append(items, selectAll)

@@ -315,9 +315,9 @@ func TestLocalizerFallsBackToEnglish(t *testing.T) {
 	}
 }
 
-// TestWithLocalizerSetsActiveStrings: the bundled controls do not read the seam yet (#52),
-// so this asserts the active set they will read. Without the option it is the English
-// default; WithLocalizer replaces it, with English for the fields it leaves zero; and a later
+// TestWithLocalizerSetsActiveStrings: activeStrings is what every bundled control and the
+// context menu read their texts from. Without the option it is the English default;
+// WithLocalizer replaces it, with English for the fields it leaves zero; and a later
 // WithLocalizer replaces an earlier one instead of merging with it.
 func TestWithLocalizerSetsActiveStrings(t *testing.T) {
 	assertStrings(t, "New()", New().activeStrings(), DefaultStrings())

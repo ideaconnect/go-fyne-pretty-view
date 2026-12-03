@@ -326,6 +326,15 @@ w.SetContent(fynetooltip.AddWindowToolTipLayer(content, w.Canvas()))
 `fyne-tooltip` is a direct dependency of this module, so it is part of every consumer's
 build even if you never construct a toolbar.
 
+**Localization.** The toolbar/search-bar tooltips, the search placeholder, the "bad
+regex"/match-counter text, the context-menu labels and the bundled file picker's two
+errors follow the active `Strings` set (`WithLocalizer`, `SetLocalizer`); a control built
+once refreshes itself when the set changes. `Aa`, `.*`, the format names and the fold
+triangles stay literal, as do the title and buttons of Fyne's own dialogs, which come from
+Fyne's `lang` instead. A zero `Strings` field keeps its English text, and a fresh
+`SetLocalizer` call replaces the whole set rather than merging with the previous one. See
+[docs/I18N.md](docs/I18N.md) for the full inventory and the keep-literal decisions.
+
 **File dialog.** The built-in Open uses Fyne's own in-canvas file browser, not the
 OS-native picker. For a native dialog, set `ToolbarConfig.OnOpen` to your own picker and
 feed the bytes to `pv.SetData`.
@@ -346,6 +355,7 @@ pv := prettyview.New(
     prettyview.WithTheme(theme.VariantDark, prettyview.Theme{Key: myKeyColor}),
     prettyview.WithSyntaxColors(theme.VariantLight, prettyview.SyntaxColors{Number: myNumberColor}),
     prettyview.WithColorizer(myGrammar),                 // color FormatRaw text with your own grammar
+    prettyview.WithLocalizer(myStrings),                 // translate the chrome, fold summaries and picker errors
 
     // Editing. Only meaningful together with WithEditable.
     prettyview.WithEditable(),                           // construct as an editor
@@ -373,6 +383,7 @@ pv := prettyview.New(
 | `SearchStatus()` / `Matches()` / `SearchError()` | Read the active match and total (and whether the cap was hit), the `[]Match` list, or the last regex compile error. |
 | `SetWrap(mode)` / `Wrap()` | Soft-wrap long lines to the viewport, or scroll. |
 | `SetTheme(variant, Theme{...})` / `SetSyntaxColors(variant, SyntaxColors{...})` / `ResetTheme(variant)` | Theming: all colors, syntax tokens only, or drop every override for a variant. |
+| `SetLocalizer(s)` | Replace the active `Strings` set the chrome, fold summaries and picker errors read; `Strings{}` returns to English. |
 | `SetOnSearchRequested(fn)` / `SetOnSearchChanged(fn)` / `SetOnDataChanged(fn)` / `SetOnWrapChanged(fn)` | Host hooks: focus search, sync a counter, sync a format selector, persist the wrap mode. |
 | `SetHostShortcuts(map[string]func())` | Keep a host window's own keyboard shortcuts firing while the viewer has focus (keyed by `ShortcutName()`). |
 | `Editable()` / `Reformat()` | Report the constructed mode; pretty-print the edit buffer in place with the caret preserved. |
