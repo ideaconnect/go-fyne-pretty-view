@@ -149,6 +149,9 @@ type PrettyView struct {
 	onDataChangedHooks     []func()
 	onSearchChangedHooks   []func()
 	onSearchRequestedHooks []func()
+	// onLocalizerChangedHooks run after SetLocalizer stores a new set, so the parts that
+	// show its texts can refresh (see addOnLocalizerChangedHook). Append-only; unexported.
+	onLocalizerChangedHooks []func()
 
 	// hostShortcuts, set via SetHostShortcuts, lets a host window's own keyboard
 	// shortcuts keep firing while this viewer holds keyboard focus. Fyne only

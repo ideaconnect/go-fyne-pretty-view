@@ -8,7 +8,7 @@ import (
 // These give the model's construction API direct in-package teeth. The Builder is heavily exercised
 // by the parse package's tests, but parse mutation does not mutate model code — so these methods
 // (AppendComma, Depth, LastLine, closeDangling/closeBraceFor, the pooled NewPooledBuilder/
-// ResetBuilder, MarkRawText/IsRawText, childrenSummary) sat in gremlins' "Not covered" bucket: real
+// ResetBuilder, MarkRawText/IsRawText, ChildrenSummary) sat in gremlins' "Not covered" bucket: real
 // logic with no direct mutation measurement. The assertions below pin their exact behavior.
 
 func TestBuilderConstruction(t *testing.T) {
@@ -71,8 +71,8 @@ func TestBuilderClosesDangling(t *testing.T) {
 func TestChildrenSummary(t *testing.T) {
 	cases := map[int]string{0: "0 children", 1: "1 child", 2: "2 children", 6: "6 children"}
 	for n, want := range cases {
-		if got := childrenSummary(n); got != want {
-			t.Errorf("childrenSummary(%d) = %q, want %q", n, got, want)
+		if got := ChildrenSummary(n); got != want {
+			t.Errorf("ChildrenSummary(%d) = %q, want %q", n, got, want)
 		}
 	}
 }

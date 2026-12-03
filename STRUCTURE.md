@@ -71,6 +71,7 @@ index and the selection/search state mutate, always on the Fyne goroutine.
 | `format.go` | Re-exports `Format` (alias of `model.Format`) + constants, and `WrapMode`, so the public API stays `prettyview.FormatJSON`. |
 | `options.go` | `config`, functional `Option`s (`WithFormat`, `WithWrap`, …), `SearchConfig`. |
 | `theme.go` | `SyntaxColors`, the default dark/light palettes, the `palette()` builder, theme-color helpers. |
+| `localizer.go` | The localization seam: `Strings` (one field per chrome/summary key of `docs/I18N.md`), `DefaultStrings()` (English), `WithLocalizer`, `SetLocalizer`, the zero-field fallback to English, and the internal hooks `SetLocalizer` runs. |
 | `controls.go` | **Optional** ready-made controls: `NewToolbar` (+ `ToolbarConfig`), `NewSearchBar`, `NewFormatSelect`, `NewFoldButtons`, `NewWrapToggle`, `ShowOpenDialog`. |
 | `icons.go` | Embedded Font Awesome Free toolbar glyphs (`icons/fontawesome/*.svg`, CC BY 4.0) as themed resources colored at draw time, or with an explicit color baked in (`iconResource`). |
 | `renderer.go` | `prettyViewRenderer`: manual `container.Scroll` virtualization, `reflow`, `contentLayout`, `contentSize`, metric/palette recompute. |
