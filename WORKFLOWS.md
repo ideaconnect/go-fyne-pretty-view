@@ -70,9 +70,10 @@ Two test groups guard the project's whole reason for existing — keep them gree
 
 - `renderer_test.go` — live `rowWidget` count stays ~viewport-sized while
   scrolling the 7.5 MB fixture.
-- `memory_test.go` — model size ≈ 5× source; heap stays well under 1 GB after
-  scrolling the whole file; a single 2 MB line emits no over-wide texture;
-  select-all produces ≤ viewport-many rectangles.
+- `memory_test.go` — model size ≈ 5× source; loading and scrolling the whole file
+  adds at most 128 MB of live heap, measured from a baseline taken right before
+  the load; a single 2 MB line emits no over-wide texture; select-all produces
+  ≤ viewport-many rectangles.
 
 If a change makes these regress, the change is wrong, not the test. See the
 invariants in [AGENTS.md](AGENTS.md).

@@ -43,6 +43,12 @@ the release checklist). Each release's section here is also its GitHub release b
   `internal/model/summary.go` without a matching row, or if a row stops matching a literal
   in the file it names. No behavior change; this is docs and a guard test only.
 
+### Tests
+- **`TestHeapCeilingScrollingBigJSON` now measures a delta, not an absolute heap number.**
+  The baseline is read right before `big.json` loads (after `test.NewApp()` and a `runtime.GC()`),
+  so caches the rest of the suite built up no longer count toward the ceiling; the test asserts
+  that loading and scrolling the whole 7.5 MB fixture adds at most 128 MB of live heap (#148).
+
 ## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
 
 ### Added
