@@ -93,7 +93,7 @@ func TestSanitizeSpans(t *testing.T) {
 // (tab expanded to the tab stop, CR trimmed) and each run takes its span's role.
 func TestParseWithColorizerReadOnlyRaw(t *testing.T) {
 	src := "[Interface]\r\n# comment\nAddress = 10.0.0.2/32\n\tMTU = 1280\n\nplain"
-	d := ParseWithColorizer([]byte(src), FormatRaw, 0, 4, testINI)
+	d := ParseWithColorizer([]byte(src), FormatRaw, 0, 4, testINI, model.Summaries{})
 	want := []string{
 		"6:[|7:Interface|6:]",
 		"9:# comment",
@@ -114,7 +114,7 @@ func TestParseWithColorizerReadOnlyRaw(t *testing.T) {
 	keyAtTab := func(dst []model.ColorSpan, src []byte) []model.ColorSpan {
 		return append(dst, model.ColorSpan{Start: 0, End: 2, Role: model.RoleKey})
 	}
-	if got := lineRuns(ParseWithColorizer([]byte("\tab"), FormatRaw, 0, 4, keyAtTab), 0); got != "1:    |1:a|0:b" {
+	if got := lineRuns(ParseWithColorizer([]byte("\tab"), FormatRaw, 0, 4, keyAtTab, model.Summaries{}), 0); got != "1:    |1:a|0:b" {
 		t.Errorf("tab inside a span: %q", got)
 	}
 }
@@ -127,32 +127,32 @@ func TestParseWithColorizerDispatch(t *testing.T) {
 		return testINI(dst, src)
 	}
 	jsonSrc := []byte(`{"a": [1, 2]}`)
-	if got, want := ParseWithColorizer(jsonSrc, FormatJSON, 0, 4, counting), Parse(jsonSrc, FormatJSON, 0, 4); !reflect.DeepEqual(got.Lines, want.Lines) || !reflect.DeepEqual(got.Segs, want.Segs) {
+	if got, want := ParseWithColorizer(jsonSrc, FormatJSON, 0, 4, counting, model.Summaries{}), Parse(jsonSrc, FormatJSON, 0, 4); !reflect.DeepEqual(got.Lines, want.Lines) || !reflect.DeepEqual(got.Segs, want.Segs) {
 		t.Error("explicit JSON with a colorizer differs from Parse")
 	}
-	if got, want := ParseWithColorizer(jsonSrc, FormatAuto, 0, 4, counting), Parse(jsonSrc, FormatAuto, 0, 4); got.Format != FormatJSON || !reflect.DeepEqual(got.Segs, want.Segs) {
+	if got, want := ParseWithColorizer(jsonSrc, FormatAuto, 0, 4, counting, model.Summaries{}), Parse(jsonSrc, FormatAuto, 0, 4); got.Format != FormatJSON || !reflect.DeepEqual(got.Segs, want.Segs) {
 		t.Errorf("auto-detected JSON with a colorizer: format %v, differs from Parse", got.Format)
 	}
 	bad := []byte(`{"a": `) // malformed JSON falls back to plain raw, not the host grammar
-	if got, want := ParseWithColorizer(bad, FormatJSON, 0, 4, counting), Parse(bad, FormatJSON, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
+	if got, want := ParseWithColorizer(bad, FormatJSON, 0, 4, counting, model.Summaries{}), Parse(bad, FormatJSON, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
 		t.Error("failed structured parse with a colorizer differs from Parse's raw fallback")
 	}
 	if calls != 0 {
 		t.Errorf("colorizer called %d times for structured input, want 0", calls)
 	}
 	ini := []byte("[Peer]\nEndpoint = 1.2.3.4:51820\n")
-	d := ParseWithColorizer(ini, FormatAuto, 0, 4, counting)
+	d := ParseWithColorizer(ini, FormatAuto, 0, 4, counting, model.Summaries{})
 	if calls != 1 || d.Format != FormatRaw || lineRuns(d, 0) != "6:[|7:Peer|6:]" {
 		t.Errorf("auto-detected raw: calls=%d format=%v line0=%q", calls, d.Format, lineRuns(d, 0))
 	}
-	bom := ParseWithColorizer(append([]byte("\xEF\xBB\xBF"), ini...), FormatRaw, 0, 4, counting)
+	bom := ParseWithColorizer(append([]byte("\xEF\xBB\xBF"), ini...), FormatRaw, 0, 4, counting, model.Summaries{})
 	if got := lineRuns(bom, 0); got != "6:[|7:Peer|6:]" {
 		t.Errorf("BOM not stripped before coloring: %q", got)
 	}
-	if got, want := ParseWithColorizer(ini, FormatRaw, 0, 4, nil), Parse(ini, FormatRaw, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
+	if got, want := ParseWithColorizer(ini, FormatRaw, 0, 4, nil, model.Summaries{}), Parse(ini, FormatRaw, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
 		t.Error("nil colorizer differs from Parse")
 	}
-	if got, want := ParseWithColorizer([]byte("a\tb"), FormatRaw, 0, 0, testINI), Parse([]byte("a\tb"), FormatRaw, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
+	if got, want := ParseWithColorizer([]byte("a\tb"), FormatRaw, 0, 0, testINI, model.Summaries{}), Parse([]byte("a\tb"), FormatRaw, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
 		t.Error("tab width 0 is not defaulted to 4 like Parse")
 	}
 }
@@ -162,7 +162,7 @@ func TestParseWithColorizerDispatch(t *testing.T) {
 func TestHostColorizerPanicAndLongLine(t *testing.T) {
 	boom := func([]model.ColorSpan, []byte) []model.ColorSpan { panic("host bug") }
 	src := []byte("k = v\n\tx")
-	if got, want := ParseWithColorizer(src, FormatRaw, 0, 4, boom), Parse(src, FormatRaw, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
+	if got, want := ParseWithColorizer(src, FormatRaw, 0, 4, boom, model.Summaries{}), Parse(src, FormatRaw, 0, 4); !reflect.DeepEqual(got.Segs, want.Segs) {
 		t.Error("panicking colorizer: read-only doc differs from plain raw")
 	}
 	if got, want := parseEditableColoredWith(src, FormatRaw, 0, boom), ParseEditableColored(src, FormatRaw, 0); !reflect.DeepEqual(got.Segs, want.Segs) {
@@ -171,7 +171,7 @@ func TestHostColorizerPanicAndLongLine(t *testing.T) {
 
 	long := "k = " + strings.Repeat("v", maxColorLineBytes)
 	edge := "k = " + strings.Repeat("v", maxColorLineBytes-4) // exactly maxColorLineBytes
-	d := ParseWithColorizer([]byte(long+"\n"+edge+"\na = b"), FormatRaw, 0, 4, testINI)
+	d := ParseWithColorizer([]byte(long+"\n"+edge+"\na = b"), FormatRaw, 0, 4, testINI, model.Summaries{})
 	if got := lineRuns(d, 0); got != "0:"+long {
 		t.Errorf("over-long line colored: %.40q", got)
 	}
@@ -197,7 +197,7 @@ func TestHostColorizerNeverSplitsRunes(t *testing.T) {
 		}
 		host := func(dst []model.ColorSpan, _ []byte) []model.ColorSpan { return append(dst, spans...) }
 		docs := map[string][2]*model.Document{
-			"read-only": {ParseWithColorizer(src, FormatRaw, 0, 4, host), Parse(src, FormatRaw, 0, 4)},
+			"read-only": {ParseWithColorizer(src, FormatRaw, 0, 4, host, model.Summaries{}), Parse(src, FormatRaw, 0, 4)},
 			"editable":  {parseEditableColoredWith(src, FormatRaw, 0, host), ParseEditableColored(src, FormatRaw, 0)},
 		}
 		for name, pair := range docs {
@@ -236,7 +236,7 @@ func TestHostColorizerSnapsToRuneStart(t *testing.T) {
 		return append(dst, model.ColorSpan{Start: 2, End: 5, Role: model.RoleKey})
 	}
 	want := "0:aж|1:bж|0:c"
-	if got := lineRuns(ParseWithColorizer(src, FormatRaw, 0, 4, host), 0); got != want {
+	if got := lineRuns(ParseWithColorizer(src, FormatRaw, 0, 4, host, model.Summaries{}), 0); got != want {
 		t.Errorf("read-only: %q, want %q", got, want)
 	}
 	if got := lineRuns(parseEditableColoredWith(src, FormatRaw, 0, host), 0); got != want {

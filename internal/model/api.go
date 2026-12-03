@@ -43,6 +43,21 @@ func (d *Document) ExpandToDepth(depth int)   { d.fold.setDepth(d, depth, false)
 // Collapsed reports whether node is collapsed.
 func (d *Document) Collapsed(node NodeID) bool { return d.fold.collapsed.get(node) }
 
+// CopyFoldState gives d the collapsed set of from, node for node, and rebuilds the
+// projection once. It is for a fresh build of the same source in the same format, whose
+// node ids match from's; it copies nothing and returns false when the two documents differ
+// in format, node count or line count. It sets the bits and rebuilds instead of toggling
+// node by node because Fold/Unfold/Toggle are only correct on a visible node, and a node
+// the user opened inside a collapsed one is hidden.
+func (d *Document) CopyFoldState(from *Document) bool {
+	if from.Format != d.Format || len(from.Nodes) != len(d.Nodes) || len(from.Lines) != len(d.Lines) {
+		return false
+	}
+	copy(d.fold.collapsed.words, from.fold.collapsed.words)
+	d.fold.rebuild(d)
+	return true
+}
+
 // Visible reports whether a display line is currently visible. An out-of-range
 // line reports false (matching the guards on its sibling accessors).
 func (d *Document) Visible(line int32) bool {

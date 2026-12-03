@@ -17,6 +17,8 @@ type Builder struct {
 	litCache map[string][2]uint32
 
 	collapseDepth int // auto-collapse containers at this depth or deeper (0 = never)
+
+	summaries Summaries // collapsed-state count texts (zero value: English)
 }
 
 // Seg is a parser-facing description of one colored run on a line. Provide Lit
@@ -56,6 +58,12 @@ func NewBuilder(src []byte, format Format, collapseDepth int) *Builder {
 	b.stack = append(b.stack, 0)
 	return b
 }
+
+// SetSummaries sets the functions Finish takes the collapsed fold heads' count texts from
+// (see Summaries). They run during Finish, once per fold head, and the texts they return
+// are interned into Aux like every other literal. Without a call the heads show the
+// English texts.
+func (b *Builder) SetSummaries(s Summaries) { b.summaries = s }
 
 // NewPooledBuilder is NewBuilder for the editable live-reproject hot path: the returned Builder
 // and its Document are meant to be reused across keystrokes via ResetBuilder, which rewinds the
@@ -281,7 +289,7 @@ func (b *Builder) buildCollapsedRenderings() {
 
 		collFirst := uint32(len(d.Segs))
 		d.Segs = append(d.Segs, d.segRange(head.SegFirst, head.SegCount)...)
-		ss, se := b.intern(" " + summaryFor(n.Kind, int(n.ChildCount)) + " ")
+		ss, se := b.intern(" " + b.summaries.summaryFor(n.Kind, int(n.ChildCount)) + " ")
 		d.Segs = append(d.Segs, Segment{Start: ss, End: se, Role: RoleMuted, Buf: BufAux})
 		d.Segs = append(d.Segs, d.segRange(clo.SegFirst, clo.SegCount)...)
 		head.CollFirst = collFirst

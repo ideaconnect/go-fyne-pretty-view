@@ -20,12 +20,28 @@ func ChildrenSummary(n int) string {
 	return strconv.Itoa(n) + " children"
 }
 
-// summaryFor returns the muted collapsed-state text for a foldable node.
-func summaryFor(k Kind, childCount int) string {
+// Summaries holds the functions a build takes its collapsed-state counts from, one per
+// summary kind (see Builder.SetSummaries). A nil field keeps the English default
+// (ItemsSummary, ChildrenSummary), so the zero value builds the English texts. The root
+// package fills it from its Strings set; this package does not import that one.
+type Summaries struct {
+	Items    func(n int) string // JSON/JSONC objects and arrays
+	Children func(n int) string // XML/HTML elements
+}
+
+// summaryFor returns the muted collapsed-state text for a foldable node: the Children
+// func for an element, the Items func for every other kind.
+func (s Summaries) summaryFor(k Kind, childCount int) string {
 	switch k {
 	case KindElement:
+		if s.Children != nil {
+			return s.Children(childCount)
+		}
 		return ChildrenSummary(childCount)
 	default:
+		if s.Items != nil {
+			return s.Items(childCount)
+		}
 		return ItemsSummary(childCount)
 	}
 }

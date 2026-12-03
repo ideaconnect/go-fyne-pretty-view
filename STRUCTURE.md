@@ -45,10 +45,10 @@ index and the selection/search state mutate, always on the Fyne goroutine.
 | `model.go` | Struct-of-arrays `Document`: `Node` (32 B), `Line` (24 B), `Segment` (12 B), `Kind`, `ColorRole`; display-text helpers. |
 | `foldindex.go` | The visible-line projection: `bitset`, `fenwick`, `foldIndex` (fold/unfold, reveal, expand/collapse-all, row↔line lookup). The Fenwick weight per visible line is its visual-row count, so the same tree projects soft-wrapped lines (`lineAndSubRow`). Unexported. |
 | `wrap.go` | Soft-wrap projection: `SetWrapColumns` (per-depth column budget), `computeWrapRows`, the greedy `wrapWalk` (word-break with char-break fallback), `WrapBreaks`, `RowsOfLine`. The `rowsOf` side array (nil ⇒ WrapNone fast path). |
-| `api.go` | The public `Document` surface the view uses: projection/fold delegators (`TotalVisibleRows`, `Fold`, `RevealLine`, `LineAndSubRowAtRow`, …), `VisibleLine`, `AssembleLine`. |
+| `api.go` | The public `Document` surface the view uses: projection/fold delegators (`TotalVisibleRows`, `Fold`, `RevealLine`, `LineAndSubRowAtRow`, …), `VisibleLine`, `AssembleLine`, `CopyFoldState` (carry the fold state to a rebuild of the same source). |
 | `builder.go` | `Builder` — the arena-construction API parsers call (`Open`/`Leaf`/`Close`/`AppendComma`); `Finish` (collapsed renderings, extent, fold index). |
 | `format.go` | `Format` type + constants (lives here because `Document` records its format; re-exported by the view). |
-| `summary.go` | Collapsed-state summary text (`{ N items }`, `<tag> N children`). |
+| `summary.go` | Collapsed-state summary text (`{ N items }`, `<tag> N children`): the English `ItemsSummary`/`ChildrenSummary`, and `Summaries`, the funcs a build takes them from instead (`Builder.SetSummaries`). |
 
 ## `internal/parse` — the parsers (one `Parser` per format)
 | File | Responsibility |
@@ -71,7 +71,7 @@ index and the selection/search state mutate, always on the Fyne goroutine.
 | `format.go` | Re-exports `Format` (alias of `model.Format`) + constants, and `WrapMode`, so the public API stays `prettyview.FormatJSON`. |
 | `options.go` | `config`, functional `Option`s (`WithFormat`, `WithWrap`, …), `SearchConfig`. |
 | `theme.go` | `SyntaxColors`, the default dark/light palettes, the `palette()` builder, theme-color helpers. |
-| `localizer.go` | The localization seam: `Strings` (one field per chrome/summary key of `docs/I18N.md`), `DefaultStrings()` (English), `WithLocalizer`, `SetLocalizer`, the zero-field fallback to English, and the internal hooks `SetLocalizer` runs. |
+| `localizer.go` | The localization seam: `Strings` (one field per chrome/summary key of `docs/I18N.md`), `DefaultStrings()` (English), `WithLocalizer`, `SetLocalizer`, the zero-field fallback to English, the internal hooks `SetLocalizer` runs, and the hook that rebuilds a viewer with folds so its summaries follow the set. |
 | `controls.go` | **Optional** ready-made controls: `NewToolbar` (+ `ToolbarConfig`), `NewSearchBar`, `NewFormatSelect`, `NewFoldButtons`, `NewWrapToggle`, `ShowOpenDialog`. |
 | `icons.go` | Embedded Font Awesome Free toolbar glyphs (`icons/fontawesome/*.svg`, CC BY 4.0) as themed resources colored at draw time, or with an explicit color baked in (`iconResource`). |
 | `renderer.go` | `prettyViewRenderer`: manual `container.Scroll` virtualization, `reflow`, `contentLayout`, `contentSize`, metric/palette recompute. |
