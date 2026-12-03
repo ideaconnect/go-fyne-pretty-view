@@ -160,21 +160,24 @@ func TestMatchCounterLocalized(t *testing.T) {
 		t.Fatal("search bar missing entry, counter or regex toggle")
 	}
 
-	// Empty query: the counter stays empty and MatchCount is never called.
-	entry.Text = ""
-	entry.OnSubmitted("")
-	if count.Text != "" {
-		t.Errorf("empty query: counter = %q, want \"\"", count.Text)
-	}
-	if len(calls) != 0 {
-		t.Fatalf("empty query: MatchCount called %d times, want 0 (calls=%v)", len(calls), calls)
-	}
-
+	// Empty query AFTER a real one: the entry's query differs from the applied one (a
+	// query of only "y" was never submitted), so submitting "" takes Search's path (not
+	// find-next's), and reaches update() with entry.Text == "" for real — the counter
+	// stays empty and MatchCount is never called for it.
 	entry.Text = "y"
 	entry.OnSubmitted("y")
 	wantY := call{1, 1, false}
 	if len(calls) != 1 || calls[0] != wantY {
 		t.Fatalf(`after "y": calls = %v, want [%v]`, calls, wantY)
+	}
+
+	entry.Text = ""
+	entry.OnSubmitted("")
+	if count.Text != "" {
+		t.Errorf("empty query: counter = %q, want \"\"", count.Text)
+	}
+	if len(calls) != 1 {
+		t.Fatalf("empty query: MatchCount called again (calls=%v), want still just [%v]", calls, wantY)
 	}
 
 	entry.Text = "x"
