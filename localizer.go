@@ -180,10 +180,10 @@ func WithLocalizer(s Strings) Option {
 // localizer's text, and SetLocalizer(Strings{}) returns to English. Call it on the Fyne
 // goroutine.
 //
-// Every built control that registered an addOnLocalizerChangedHook refreshes: tooltips,
-// the search placeholder and the match counter. A file-picker error dialog already on
-// screen, and an open context menu, keep the text they were shown with; only the next
-// open or right-click reads the new set.
+// Every control that `NewToolbar`, `NewFoldButtons`, `NewWrapToggle` or `NewSearchBar`
+// builds refreshes: tooltips, the search placeholder and the match counter. A
+// file-picker error dialog already on screen, and an open context menu, keep the text
+// they were shown with; only the next open or right-click reads the new set.
 //
 // The fold summaries are part of the built document, so on a read-only viewer whose
 // document has folds the call builds the document again from its source with the new

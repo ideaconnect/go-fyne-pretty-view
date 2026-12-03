@@ -49,9 +49,12 @@ the release checklist). Each release's section here is also its GitHub release b
   refreshes their tooltips, placeholder and counter on `SetLocalizer`, the same way
   `NewFormatSelect` already follows data changes; the context menu and the picker errors
   read the active set when they are shown, so they need no hook. The match counter is now
-  always built by `Strings.MatchCount(active, total, capped)`, including the no-match case,
-  instead of a hardcoded `"0/0"`. Without a localizer every text is byte-identical to
-  before. `Aa`, `.*` and the format names stay literal (see `docs/I18N.md`).
+  built by `Strings.MatchCount(active, total, capped)` whenever there is something to
+  show — every non-empty query (including the no-match case) and an empty box with a
+  match the host started directly through `Search` — instead of a hardcoded `"0/0"`; an
+  empty box with no active search still shows `""` and calls nothing. Without a localizer
+  every text is byte-identical to before. `Aa`, `.*` and the format names stay literal
+  (see `docs/I18N.md`).
 
 ## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
 

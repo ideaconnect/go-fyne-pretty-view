@@ -1,7 +1,6 @@
 package prettyview
 
 import (
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -205,6 +204,41 @@ func TestMatchCounterLocalized(t *testing.T) {
 	if len(calls) != before {
 		t.Errorf("bad regex: MatchCount called again (calls=%v)", calls)
 	}
+
+	// The default build's own MatchCount (no mock) renders the same sequence as the
+	// literal "%d/%d" / "%d/%d+" / "0/0" text the brief specifies, not just the wrapper
+	// above that only records calls.
+	def := New(WithSearchConfig(SearchConfig{MaxMatches: 2}))
+	def.SetData([]byte(`{"a":"x x x","b":"y"}`), FormatJSON)
+	defBar := NewSearchBar(def)
+	defEntry, defCount := findEntry(defBar), findText(defBar)
+	if defEntry == nil || defCount == nil {
+		t.Fatal("default-build search bar missing entry or counter")
+	}
+
+	defEntry.Text = "y"
+	defEntry.OnSubmitted("y")
+	if defCount.Text != "1/1" {
+		t.Errorf(`default build, after "y": counter = %q, want %q`, defCount.Text, "1/1")
+	}
+
+	defEntry.Text = ""
+	defEntry.OnSubmitted("")
+	if defCount.Text != "" {
+		t.Errorf("default build, empty query: counter = %q, want \"\"", defCount.Text)
+	}
+
+	defEntry.Text = "x"
+	defEntry.OnSubmitted("x")
+	if defCount.Text != "1/2+" {
+		t.Errorf(`default build, after "x": counter = %q, want %q`, defCount.Text, "1/2+")
+	}
+
+	defEntry.Text = "q"
+	defEntry.OnSubmitted("q")
+	if defCount.Text != "0/0" {
+		t.Errorf(`default build, after "q" (no match): counter = %q, want %q`, defCount.Text, "0/0")
+	}
 }
 
 // TestChromeRefreshOnSetLocalizer builds all four bundled controls on one PrettyView, runs
@@ -233,29 +267,73 @@ func TestChromeRefreshOnSetLocalizer(t *testing.T) {
 		t.Fatalf("search setup: total = %d, want 2", total)
 	}
 
-	pl := markedStrings(t, "pl:")
-	pv.SetLocalizer(pl)
-	checkChromeTexts(t, "after SetLocalizer(pl)", toolbar, fold, wrap, bar, pl, pl.MatchCount(1, 2, false))
-
-	// A bad regex on screen switches too.
+	// A bad regex goes on screen BEFORE SetLocalizer, in English, through the ordinary
+	// search-changed path. SetLocalizer(pl) must then switch its already-shown text via
+	// the localizer hook alone — a hook that writes the counter directly from
+	// SearchStatus, ignoring SearchError, would leave English on screen here.
 	regexBtn.OnTapped()
 	entry.Text = "("
 	entry.OnSubmitted("(")
-	if got, want := findText(bar).Text, pl.BadRegex; got != want {
-		t.Errorf("bad regex counter under pl = %q, want %q", got, want)
+	if got, want := findText(bar).Text, DefaultStrings().BadRegex; got != want {
+		t.Fatalf("bad regex setup: counter = %q, want %q", got, want)
 	}
 
-	// Clear the error and re-establish a plain, matching search before the next check.
+	pl := markedStrings(t, "pl:")
+	pv.SetLocalizer(pl)
+	checkChromeTexts(t, "after SetLocalizer(pl) with a bad regex on screen", toolbar, fold, wrap, bar, pl, pl.BadRegex)
+
+	// Clear the error down to a genuinely empty box (no active search) BEFORE the next
+	// SetLocalizer, so that call proves an empty counter stays empty across it too.
 	regexBtn.OnTapped()
+	entry.Text = ""
+	entry.OnSubmitted("")
+	if got := findText(bar).Text; got != "" {
+		t.Fatalf("empty box setup: counter = %q, want \"\"", got)
+	}
+
+	pv.SetLocalizer(Strings{})
+	if got := findText(bar).Text; got != "" {
+		t.Errorf("empty box must stay empty across SetLocalizer: counter = %q, want \"\"", got)
+	}
+
+	// Re-establish a plain, matching search before the final check.
 	entry.Text = "x"
 	entry.OnSubmitted("x")
 	if _, total, _ := pv.SearchStatus(); total != 2 {
 		t.Fatalf("search after clearing the bad regex: total = %d, want 2", total)
 	}
 
-	pv.SetLocalizer(Strings{})
 	english := DefaultStrings()
 	checkChromeTexts(t, "after SetLocalizer(Strings{})", toolbar, fold, wrap, bar, english, english.MatchCount(1, 2, false))
+}
+
+// TestMatchCounterHostSearchEmptyBox covers controls.go's update(): a host that calls
+// Search directly (not through the entry's OnSubmitted) can leave the search box empty
+// while a match is active, and the counter must still show it, in English and after a
+// SetLocalizer — using the live total from SearchStatus rather than treating every
+// empty entry.Text as "nothing to show".
+func TestMatchCounterHostSearchEmptyBox(t *testing.T) {
+	test.NewApp()
+	pv := NewWithData([]byte(`{"a":"x","b":"x"}`), FormatJSON)
+	bar := NewSearchBar(pv)
+	entry, count := findEntry(bar), findText(bar)
+	if entry == nil || count == nil {
+		t.Fatal("search bar missing entry or counter")
+	}
+
+	pv.Search(SearchQuery{Text: "x"})
+	if entry.Text != "" {
+		t.Fatalf("test setup: entry.Text = %q, want empty (host search, box untouched)", entry.Text)
+	}
+	if want := DefaultStrings().MatchCount(1, 2, false); count.Text != want {
+		t.Errorf("host search with empty box: counter = %q, want %q", count.Text, want)
+	}
+
+	pl := markedStrings(t, "pl:")
+	pv.SetLocalizer(pl)
+	if want := pl.MatchCount(1, 2, false); count.Text != want {
+		t.Errorf("host search with empty box after SetLocalizer(pl): counter = %q, want %q", count.Text, want)
+	}
 }
 
 // TestContextMenuLocalized checks the right-click menu's four labels on a JSON node, both
@@ -366,15 +444,5 @@ func TestPickerDefaultCapErrorLocalized(t *testing.T) {
 	}
 	if !strings.Contains(want, "%") {
 		t.Fatal("test setup: want must contain a literal '%' to prove errors.New is used")
-	}
-}
-
-// errorsNewSmokeTest guards against a future regression back to fmt.Errorf(dynamicText) by
-// confirming errors.New round-trips a '%' without interpreting it (unlike fmt.Errorf, which
-// treats its first argument as a format string).
-func TestErrorsNewDoesNotInterpretPercent(t *testing.T) {
-	msg := "100% done"
-	if got := errors.New(msg).Error(); got != msg {
-		t.Fatalf("errors.New(%q).Error() = %q, want it unchanged", msg, got)
 	}
 }

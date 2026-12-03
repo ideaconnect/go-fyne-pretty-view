@@ -306,12 +306,12 @@ func newSearchBar(pv *PrettyView, st iconStyle) fyne.CanvasObject {
 			count.Refresh()
 			return
 		}
-		if entry.Text == "" {
+		active, total, capped := pv.SearchStatus()
+		if total == 0 && entry.Text == "" {
 			count.Text = ""
 			count.Refresh()
 			return
 		}
-		active, total, capped := pv.SearchStatus()
 		count.Text = s.MatchCount(active, total, capped)
 		count.Refresh()
 	}

@@ -327,13 +327,14 @@ w.SetContent(fynetooltip.AddWindowToolTipLayer(content, w.Canvas()))
 build even if you never construct a toolbar.
 
 **Localization.** The toolbar/search-bar tooltips, the search placeholder, the "bad
-regex"/match-counter text, the context-menu labels and the bundled file picker's two
-errors follow the active `Strings` set (`WithLocalizer`, `SetLocalizer`); a control built
-once refreshes itself when the set changes. `Aa`, `.*`, the format names and the fold
-triangles stay literal, as do the title and buttons of Fyne's own dialogs, which come from
-Fyne's `lang` instead. A zero `Strings` field keeps its English text, and a fresh
-`SetLocalizer` call replaces the whole set rather than merging with the previous one. See
-[docs/I18N.md](docs/I18N.md) for the full inventory and the keep-literal decisions.
+regex"/match-counter text, the context-menu labels, the bundled file picker's two errors
+and the collapsed-fold summaries follow the active `Strings` set (`WithLocalizer`,
+`SetLocalizer`); a control built once refreshes itself when the set changes. `Aa`, `.*`,
+the format names and the fold triangles stay literal, as do the title and buttons of
+Fyne's own dialogs, which come from Fyne's `lang` instead. A zero `Strings` field keeps
+its English text, and a fresh `SetLocalizer` call replaces the whole set rather than
+merging with the previous one. See [docs/I18N.md](docs/I18N.md) for the full inventory
+and the keep-literal decisions.
 
 **File dialog.** The built-in Open uses Fyne's own in-canvas file browser, not the
 OS-native picker. For a native dialog, set `ToolbarConfig.OnOpen` to your own picker and
