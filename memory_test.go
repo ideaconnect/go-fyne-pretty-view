@@ -8,6 +8,7 @@ import (
 	"github.com/ideaconnect/go-fyne-pretty-view/v2/internal/parse"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/test"
 	"github.com/ideaconnect/go-fyne-pretty-view/v2/internal/model"
 )
 
@@ -84,9 +85,23 @@ func TestLongLineTextureCulled(t *testing.T) {
 	}
 }
 
-// TestHeapCeilingScrollingBigJSON loads the 7.5 MB fixture, scrolls the entire
-// document, and asserts the live heap stays far below 1 GB.
+// heapDeltaCeilingMB bounds the live heap that loading and scrolling big.json adds. Measured
+// on 279e1b4 (#148): about 101 MB in the full root-package run under -race, 105 MB alone under
+// -race, 73-77 MB without -race; a scroll that keeps every recycled row alive adds about 165 MB.
+const heapDeltaCeilingMB = 128
+
+// TestHeapCeilingScrollingBigJSON loads the 7.5 MB fixture, scrolls the entire document, and
+// asserts that doing so adds at most heapDeltaCeilingMB of live heap. It measures against a
+// baseline taken right before the load, not the test binary's whole heap, so what earlier
+// tests left in Fyne's caches does not count (#148).
 func TestHeapCeilingScrollingBigJSON(t *testing.T) {
+	// The baseline starts from the same fresh app renderInWindow makes, after a GC, so neither
+	// earlier tests' garbage nor the caches test.NewApp drops are part of it.
+	test.NewApp()
+	runtime.GC()
+	var before runtime.MemStats
+	runtime.ReadMemStats(&before)
+
 	src, err := os.ReadFile("testdata/big.json")
 	if err != nil {
 		t.Fatal(err)
@@ -101,13 +116,16 @@ func TestHeapCeilingScrollingBigJSON(t *testing.T) {
 	}
 
 	runtime.GC()
-	var ms runtime.MemStats
-	runtime.ReadMemStats(&ms)
-	heapMB := float64(ms.HeapAlloc) / (1 << 20)
-	t.Logf("model=%d MB, heap after scrolling all %d rows = %.0f MB",
-		modelBytes(pv.doc)/(1<<20), total, heapMB)
+	var after runtime.MemStats
+	runtime.ReadMemStats(&after)
+	baseMB := float64(before.HeapAlloc) / (1 << 20)
+	heapMB := float64(after.HeapAlloc) / (1 << 20)
+	addedMB := heapMB - baseMB
+	t.Logf("model=%d MB, live heap %.0f MB before loading, %.0f MB after scrolling all %d rows: %.0f MB added",
+		modelBytes(pv.doc)/(1<<20), baseMB, heapMB, total, addedMB)
 
-	if heapMB > 600 {
-		t.Errorf("heap reached %.0f MB scrolling a 7.5 MB file — virtualization/culling leaked", heapMB)
+	if addedMB > heapDeltaCeilingMB {
+		t.Errorf("loading and scrolling a 7.5 MB file added %.0f MB of live heap (want <= %d MB) — virtualization/culling leaked",
+			addedMB, heapDeltaCeilingMB)
 	}
 }
