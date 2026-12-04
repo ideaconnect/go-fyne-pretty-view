@@ -192,7 +192,8 @@ disables coalescing). Matches are revealed even inside folded nodes.
 By default the widget is a read-only viewer. Construct it with `WithEditable()` and the
 same widget becomes an in-place editor with a rendered caret, typing and pasting, and
 undo and redo, under the same memory bound. Whether a widget is a viewer or an editor
-is fixed at construction; there is deliberately no `SetEditable`.
+is the host's choice: set at construction, and switchable later only by the host's own
+code through `SetEditable(bool)`. The widget never renders a view/edit toggle.
 
 ![The editor: line-number gutter, live syntax highlighting and a rendered caret on a pretty-printed JSON buffer](docs/editor.png)
 
@@ -215,6 +216,7 @@ ed.SetData(jsonBytes, prettyview.FormatAuto)
 | Caret control | On | `Caret()` / `SetCaret(line, col)`. `Source()` returns the live buffer bytes, `Text()` the displayed text. |
 | Tab key | Inserts a tab | An editable widget captures `Tab` (`AcceptsTab()` is true) so it inserts a tab at the caret; a read-only viewer lets `Tab` move focus. |
 | Edit-buffer cap | Off | `InputConfig.MaxEditBytes`: an edit that would grow the buffer past the cap is rejected and automatic reformat on pause is suppressed (an explicit `Reformat` still runs). This is separate from `WithMaxInputBytes`, which only truncates loaded input. |
+| Switching viewer and editor | Set by `WithEditable()` | `SetEditable(bool)` switches one widget from the host's own UI (an "Edit" button it owns); `SetOnEditModeChanged(fn)` reports it. Entering copies the content into a fresh edit buffer. Leaving keeps the edits (`Source()` returns them; call `SetData` with your own copy to discard) and cancels a pending `SetOnChanged` settle. Every switch clears the undo history, the selection, the search and the folds, puts the caret at the start, and keeps the format and the scroll offset. |
 
 As you type, the buffer is colored in place and never reflowed. It stays exactly as
 entered (minified here) until you ask for `Reformat`, which produces the pretty,
@@ -347,7 +349,7 @@ pv := prettyview.New(
     prettyview.WithSyntaxColors(theme.VariantLight, prettyview.SyntaxColors{Number: myNumberColor}),
     prettyview.WithColorizer(myGrammar),                 // color FormatRaw text with your own grammar
 
-    // Editing. Only meaningful together with WithEditable.
+    // Editing. Used while the widget is an editor (WithEditable, or after SetEditable(true)).
     prettyview.WithEditable(),                           // construct as an editor
     prettyview.WithInputConfig(prettyview.InputConfig{   // merges field by field like WithSearchConfig
         AutoFormat: prettyview.AutoFormatOnPause,        // default AutoFormatOff
@@ -375,7 +377,8 @@ pv := prettyview.New(
 | `SetTheme(variant, Theme{...})` / `SetSyntaxColors(variant, SyntaxColors{...})` / `ResetTheme(variant)` | Theming: all colors, syntax tokens only, or drop every override for a variant. |
 | `SetOnSearchRequested(fn)` / `SetOnSearchChanged(fn)` / `SetOnDataChanged(fn)` / `SetOnWrapChanged(fn)` | Host hooks: focus search, sync a counter, sync a format selector, persist the wrap mode. |
 | `SetHostShortcuts(map[string]func())` | Keep a host window's own keyboard shortcuts firing while the viewer has focus (keyed by `ShortcutName()`). |
-| `Editable()` / `Reformat()` | Report the constructed mode; pretty-print the edit buffer in place with the caret preserved. |
+| `Editable()` / `Reformat()` | Report the current mode; pretty-print the edit buffer in place with the caret preserved. |
+| `SetEditable(b)` / `SetOnEditModeChanged(fn)` | Switch between viewer and editor from the host's own UI (the widget renders no toggle); observe the switch. |
 | `Undo()` / `Redo()` / `Cut()` / `Paste()` | Edit history and clipboard. No-ops on a read-only viewer. |
 | `Caret()` / `SetCaret(line, col)` / `AcceptsTab()` | Read or move the caret; whether `Tab` is captured. |
 | `ParseStatus()` / `SetOnValidationChanged(fn)` | Parse validity of the current content, for a viewer (per `SetData`) and for the editor (per `Reformat` or format on pause). |

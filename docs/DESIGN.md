@@ -967,23 +967,45 @@ The debounced settle (cloning the search debounce machinery: timer + generation 
 `fyne.Do` + `destroyed` guard) refreshes live parse validity and fires `OnChanged`; it
 reflows only under `AutoFormatOnPause`.
 
-### 12.3 DECISION — mode is fixed at construction, never user-changeable
+### 12.3 DECISION — mode is set at construction by default; only the host may switch it
 
-> **DECISION V2-3 (construction-time mode).** Input-vs-output is a **host decision
-> made once at construction** and is **immutable for the widget's lifetime**. The
-> surface is exactly `WithEditable() Option` (default = read-only viewer) plus a
-> read-only `Editable() bool` accessor. There is **no `SetEditable`, no
-> `OnEditModeChanged`, and no toggle rendered in the widget's own chrome**. To change
-> purpose, the host constructs a different widget.
+> **DECISION V2-3 (construction-time by default, host-only runtime flip).**
+> Input-vs-output is a **host decision made once at construction**: `WithEditable()
+> Option` (default = read-only viewer), read with `Editable() bool`. Since #54 the host
+> may also switch it later from its own UI with `SetEditable(bool)` and observe the
+> switch with `SetOnEditModeChanged(func(editable bool))`. There is still **no toggle
+> rendered in the widget's own chrome**: no control, menu item, key or shortcut of the
+> widget changes the mode, so the end user never flips it.
 
 Rationale (user directive, 2026-06-11): *"its purpose, input or output, should be
 defined, not user changeable."* The viewer must never present an end-user control
-that flips it into an editor. A **host-only** runtime flip (`SetEditable`, driven from
-the host's own external menu — still never a widget-rendered control) is a real future
-want but is **deferred to the Future Features milestone (#54)**: it has to define
-enter/exit buffer, caret, undo-history, and dirty-discard semantics that v2.0
-deliberately does not answer, and it stays purely additive (a v2.x minor) when it
-lands.
+that flips it into an editor. The host may: without the flip, a host with its own "Edit"
+button had to build a second widget and move the content, the scroll position and the
+format across itself (#54). The flip is additive (a v2.x minor).
+
+The transition (`SetEditable`, edit.go):
+
+- **One path.** A switch reloads `Source()` under the current format through SetData's
+  body (`load`), not a second copy of the seeding logic. `load` skips only the
+  `WithMaxInputBytes` cap, which bounds loaded input, not the user's edits. Setting the
+  current mode is a no-op: no callback fires and the undo history stays.
+- **Entering** copies the viewer's bytes into a fresh `TextBuffer` (copy, never alias):
+  the state `SetData` gives an editor built `WithEditable`.
+- **Leaving keeps the edits.** The viewer shows the buffer's bytes, so `Source()` keeps
+  round-tripping (CODE_BIBLE.md §7). A host that wants "discard" calls `SetData` with its
+  own copy afterwards. The debounced settle is superseded **before** the flag changes: the
+  read-only branch of the load does not supersede it, and a settle that ran after the
+  switch would read a buffer that is gone. So a pending settle does not fire `OnChanged`;
+  the host reads the final text with `Source()`. The buffer, the edit pool and the
+  history are released.
+- **Undo history is cleared on every switch**, as `SetData` clears it.
+- **Caret, selection, search and fold state are not carried across** in either
+  direction (`SetData` clears them): the caret is at the start, (0, 0), and the folds
+  follow the default collapse depth. The scroll offset stays, clamped to the new
+  content.
+- **Callbacks:** `SetOnDataChanged`'s fires (the document was replaced), then
+  `SetOnEditModeChanged`'s, last, when `Editable()` and `Source()` already report the
+  new state.
 
 ### 12.4 Caret bookkeeping across a reformat
 
@@ -1044,7 +1066,7 @@ it relaxes are relaxed *consciously and locally*, not as accidents.
 - **Two-pane input | output** (raw editor pane + read-only pretty pane) — rejected as the *default*: it dodges caret-stability-across-reformat by never reformatting the pane the user types in; kept only as a possible future layout flag.
 - **Piece table / rope buffer** — rejected: no asymptotic win at the few-MB target; more allocation and complexity than a gap buffer over the already-contiguous `Src`. §12.2.
 - **Per-keystroke full reparse as the default** — rejected as default, **kept as the over-cap fallback** (§12.6); blocking a structured parse on every rune is needless below the cap where raw-highlight + debounce suffice.
-- **A user-facing view/edit toggle in the chrome** — rejected outright by DECISION V2-3; mode is host-defined and fixed at construction.
+- **A user-facing view/edit toggle in the chrome** — rejected outright by DECISION V2-3; mode is host-defined: set at construction, switched only by the host's own `SetEditable` call.
 
 ---
 

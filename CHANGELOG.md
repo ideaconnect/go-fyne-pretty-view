@@ -42,6 +42,32 @@ the release checklist). Each release's section here is also its GitHub release b
   `controls.go`, `widget_input.go`, `row.go`, `localizer.go` or
   `internal/model/summary.go` without a matching row, or if a row stops matching a literal
   in the file it names. No behavior change; this is docs and a guard test only.
+- **`SetEditable(bool)` and `SetOnEditModeChanged(func(editable bool))`: a host-only runtime
+  switch between viewer and editor** (#54). A host can now turn one widget into an editor and
+  back from its own UI (an "Edit" button or menu item it owns) instead of building a second
+  widget and moving the content, scroll position and format across. The widget itself still
+  renders no toggle: no control, menu item, key or shortcut of the widget changes the mode.
+  A switch reloads the current bytes under the current format through the `SetData` path:
+  entering copies them into a fresh edit buffer (never an alias of the viewer's bytes), and
+  leaving keeps the edits, so `Source()` returns what the user typed (call `SetData` with
+  your own copy to discard them). `WithMaxInputBytes` does not truncate that reload. Leaving
+  cancels a debounced settle that is still pending, so `SetOnChanged` does not fire for it;
+  read the final text with `Source()`. Every switch clears the undo history, the selection,
+  the search and the fold state, and puts the caret at the start; the format and the scroll
+  offset stay. `SetOnDataChanged` fires, then `SetOnEditModeChanged` with the new mode.
+  Setting the current mode is a no-op. DECISION V2-3 in `docs/DESIGN.md` §12.3 now reads
+  "construction-time by default, host-only runtime flip", and ADR-0001 point 3 is marked
+  superseded in part. `Editable()` reports the current mode. Without a `SetEditable` call
+  the widget behaves exactly as before.
+
+### Fixed
+- **`Reparse` cut an editor's buffer at `WithMaxInputBytes`.** It reloaded the current source
+  through `SetData`, which applies the input cap, so an editor whose buffer had grown past
+  the cap lost the bytes beyond it when the host called `Reparse` or the user picked a
+  format in the bundled `NewFormatSelect`: with `WithMaxInputBytes(8)`, `{"a":1}` loaded and
+  `abcdef` typed, `Reparse(FormatRaw)` left `abcdef{"`. `Reparse` now reloads `Source()`
+  without the cap, as `SetEditable` does. The cap bounds loaded input, not the user's edits;
+  a viewer's `Source()` was already capped when it was loaded, so a viewer is unchanged.
 
 ## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
 

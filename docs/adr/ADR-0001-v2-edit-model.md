@@ -30,6 +30,10 @@ surface is frozen (`TestExportedSurfaceGolden`), so any new API forces a new maj
    `OnEditModeChanged`, no chrome toggle** — "its purpose, input or output, should be
    defined, not user changeable." A host-only runtime flip is deferred to the Future
    Features milestone ([#54](https://github.com/ideaconnect/go-fyne-pretty-view/issues/54)).
+   *Superseded in part by [#54](https://github.com/ideaconnect/go-fyne-pretty-view/issues/54):
+   the host may now switch the mode with `SetEditable(bool)` / `SetOnEditModeChanged`; the
+   default stays construction-time and there is still no chrome toggle
+   ([DESIGN.md §12.3](../DESIGN.md)).*
 4. **Ship as a `/v2` module path** ([#37](https://github.com/ideaconnect/go-fyne-pretty-view/issues/37)),
    re-baselining the surface golden. Read-only stays the default, so a v1 host
    migrates by changing only the import path.

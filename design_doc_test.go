@@ -11,8 +11,9 @@ import (
 // every other v2.0.0 issue cites; if it is deleted or its load-bearing decisions are
 // reworded away, the milestone silently loses its grounding. This asserts the section
 // exists and still states: the chosen strategy (gap buffer, rebuild-from-bytes), the
-// construction-time-immutable mode (no SetEditable, runtime flip deferred to #54), and
-// the seven-invariant trade table with its two consciously-traded invariants.
+// construction-time default mode with the host-only runtime flip (SetEditable, #54) and
+// no toggle in the widget's chrome, the transition rules of that flip, and the
+// seven-invariant trade table with its two consciously-traded invariants.
 //
 // It mirrors this repo's habit of testing its own docs against the code's contract.
 func TestDesignDocHasV2EditSection(t *testing.T) {
@@ -28,9 +29,14 @@ func TestDesignDocHasV2EditSection(t *testing.T) {
 		{"section heading", "## 12. v2 edit model"},
 		{"rebuild-from-bytes strategy", "never mutate the model"},
 		{"gap-buffer choice", "gap buffer"},
-		{"construction-time mode", "made once at construction"},
-		{"no runtime flip", "no `SetEditable`"},
-		{"runtime flip deferred to Future Features", "#54"},
+		{"construction-time default mode", "made once at construction"},
+		{"host-only runtime flip", "host-only runtime flip"},
+		{"the flip's API", "`SetEditable(bool)`"},
+		{"the flip's issue", "#54"},
+		{"no chrome toggle", "no toggle\n> rendered in the widget's own chrome"},
+		{"exit policy keeps the edits", "Leaving keeps the edits"},
+		{"settle cancelled before the flag", "superseded **before** the flag changes"},
+		{"history cleared on a switch", "Undo history is cleared on every switch"},
 		{"invariant-trade table", "The seven invariants and what v2 trades"},
 		{"two traded invariants", "Traded"},
 	}

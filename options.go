@@ -198,12 +198,12 @@ func WithLineNumbers() Option {
 
 // WithEditable constructs the widget as an editor (input) rather than the default
 // read-only viewer (output): the host can let a user type or paste data and edit it
-// in place. The input-vs-output purpose is fixed at construction and CANNOT be changed
-// afterwards — there is deliberately no SetEditable and the widget renders no view/edit
-// toggle in its chrome ("its purpose, input or output, should be defined, not user
-// changeable"; see docs/DESIGN.md §12.3). Read Editable to query the constructed mode;
-// a host-only runtime flip is a deferred future feature. Off by default, so a read-only
-// widget behaves byte-for-byte like a v1 viewer.
+// in place. The input-vs-output purpose is set here, by the host; the widget renders no
+// view/edit toggle in its chrome, so the end user can never change it ("its purpose,
+// input or output, should be defined, not user changeable"; see docs/DESIGN.md §12.3).
+// The host itself may switch the mode later from its own UI with SetEditable. Read
+// Editable to query the current mode. Off by default, so a read-only widget behaves
+// byte-for-byte like a v1 viewer.
 //
 // For a large editable buffer, pair this with WithMaxEditBytes (via WithInputConfig) to cap
 // the per-pause auto-format work; an explicit Reformat is still synchronous and O(buffer).
@@ -214,7 +214,8 @@ func WithEditable() Option {
 // WithUndoLimit caps the number of undo history entries an editable widget keeps
 // (default 200); past the cap the oldest entry is evicted, bounding memory. A run of
 // single-rune inserts coalesces into one entry (typing a word is one undo). n <= 0 is
-// ignored (keeps the default). Only meaningful with WithEditable.
+// ignored (keeps the default). Only meaningful while the widget is an editor
+// (WithEditable, or after SetEditable(true)).
 func WithUndoLimit(n int) Option {
 	return func(c *config) {
 		if n > 0 {
@@ -226,9 +227,10 @@ func WithUndoLimit(n int) Option {
 // WithInputConfig sets the edit-mode live-formatting knobs (debounce delay and
 // auto-format mode). Fields merge over the defaults like WithSearchConfig: a zero field
 // keeps its default (DebounceFor 400ms, AutoFormat Off — typing keeps live syntax colors
-// and prettifying happens only on an explicit Reformat). Only meaningful together with
-// WithEditable. See SetInputConfig to change them after construction, Reformat for an
-// explicit reformat, and SetOnChanged for a settled-text callback.
+// and prettifying happens only on an explicit Reformat). Only meaningful while the widget
+// is an editor (WithEditable, or after SetEditable(true)). See SetInputConfig to change
+// them after construction, Reformat for an explicit reformat, and SetOnChanged for a
+// settled-text callback.
 func WithInputConfig(c InputConfig) Option {
 	return func(cfg *config) { c.mergeInto(&cfg.input) }
 }

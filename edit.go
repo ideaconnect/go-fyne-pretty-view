@@ -14,14 +14,71 @@ import (
 // is exactly a buffer (line, col). An explicit Reformat (format_engine.go) pretty-prints
 // by rewriting the buffer bytes in place; it never swaps to a separate display mode.
 //
-// The mode is fixed at construction (WithEditable); there is no runtime setter and the
-// widget renders no toggle — see DECISION V2-3.
+// The mode is set at construction (WithEditable). A host may switch it afterwards with
+// SetEditable, from its own UI; the widget renders no toggle, so the end user never flips
+// it — see DECISION V2-3.
 
-// Editable reports whether this widget was constructed as an editor (WithEditable).
-// The input-vs-output mode is fixed at construction and cannot change for the widget's
-// lifetime; there is deliberately no SetEditable. A read-only widget behaves
-// byte-for-byte like a v1 viewer.
+// Editable reports whether this widget is an editor right now: constructed WithEditable
+// and not switched off since, or switched on by SetEditable(true). A read-only widget
+// behaves byte-for-byte like a v1 viewer.
 func (pv *PrettyView) Editable() bool { return pv.cfg.editable }
+
+// SetEditable switches the widget between viewer (false) and editor (true) after
+// construction. It is meant for the host's own UI, such as an "Edit" button or a menu item
+// the host owns: the widget renders no control that calls it, so the end user cannot flip
+// the mode. Setting the current mode is a no-op: no callback fires and the undo history
+// stays.
+//
+// A switch reloads the current bytes under the current format through the SetData path
+// (docs/DESIGN.md §12.3):
+//   - Entering edit mode copies Source() into a fresh edit buffer, never an alias of the
+//     viewer's bytes, the same state SetData gives an editor built WithEditable.
+//   - Leaving edit mode keeps the edits: the viewer shows the buffer's bytes, so Source()
+//     returns what the user typed. A host that wants to discard them calls SetData with its
+//     own copy afterwards. A debounced settle still pending is cancelled and does not fire
+//     the SetOnChanged callback; read the final text with Source(), for example in the
+//     SetOnEditModeChanged callback. WithMaxInputBytes does not truncate this reload: it
+//     caps loaded input, not the user's edits.
+//   - Every switch clears the undo history, the selection, the search and the fold state,
+//     as SetData does, and puts the caret at the start, (0, 0). The scroll offset stays,
+//     clamped to the new content.
+//   - The SetOnDataChanged callback fires (the document was replaced), then the
+//     SetOnEditModeChanged callback, last, with the new mode.
+//
+// Cost: one SetData of the current content. Call it on the Fyne goroutine.
+func (pv *PrettyView) SetEditable(editable bool) {
+	if editable == pv.cfg.editable {
+		return
+	}
+	// Take the bytes while Source still reads the current mode: a fresh copy of the live
+	// buffer when leaving, the viewer's retained input when entering (the editable load
+	// copies it into a new buffer).
+	src := pv.Source()
+	if editable {
+		pv.cfg.editable = true
+		pv.hist.limit = pv.cfg.undoLimit // New sets it only for an editor built WithEditable
+	} else {
+		// Cancel the settle before the flag changes: the load below takes SetData's
+		// read-only branch, which does not supersede it, and a settle that ran after the
+		// switch would read a buffer that is gone.
+		pv.editDeb.supersede()
+		pv.hist.reset()
+		pv.cfg.editable = false
+		pv.buf = nil  // a viewer owns no edit buffer, like one built without WithEditable
+		pv.pool = nil // release the projection arenas; the next entry builds a new pool
+	}
+	pv.load(src, pv.curFormat)
+	if pv.onEditModeChanged != nil {
+		pv.onEditModeChanged(editable)
+	}
+}
+
+// SetOnEditModeChanged registers a callback invoked after SetEditable switches the mode,
+// with the new mode (true for an editor). It runs after the content has been reloaded, so
+// Source() and Editable() already report the new state. It never fires for the
+// construction-time WithEditable option or for a SetEditable of the current mode. Setting
+// it replaces any previous callback.
+func (pv *PrettyView) SetOnEditModeChanged(fn func(editable bool)) { pv.onEditModeChanged = fn }
 
 // Caret returns the caret's current display position as (line, col) — a 0-based display
 // line and a rune column within it. For a fresh widget with no caret placed it is (0, 0).
