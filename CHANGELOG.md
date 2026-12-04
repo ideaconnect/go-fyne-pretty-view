@@ -60,6 +60,15 @@ the release checklist). Each release's section here is also its GitHub release b
   superseded in part. `Editable()` reports the current mode. Without a `SetEditable` call
   the widget behaves exactly as before.
 
+### Fixed
+- **`Reparse` cut an editor's buffer at `WithMaxInputBytes`.** It reloaded the current source
+  through `SetData`, which applies the input cap, so an editor whose buffer had grown past
+  the cap lost the bytes beyond it when the host called `Reparse` or the user picked a
+  format in the bundled `NewFormatSelect`: with `WithMaxInputBytes(8)`, `{"a":1}` loaded and
+  `abcdef` typed, `Reparse(FormatRaw)` left `abcdef{"`. `Reparse` now reloads `Source()`
+  without the cap, as `SetEditable` does. The cap bounds loaded input, not the user's edits;
+  a viewer's `Source()` was already capped when it was loaded, so a viewer is unchanged.
+
 ## [v2.8.0] - 2026-12-02 - host colorizers for raw text, editor indent guides, word-wise caret moves
 
 ### Added

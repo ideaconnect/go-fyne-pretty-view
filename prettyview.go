@@ -223,9 +223,9 @@ func (pv *PrettyView) SetData(src []byte, format Format) {
 }
 
 // load is SetData without the WithMaxInputBytes cap: it parses src under format in the
-// current mode and refreshes the view. SetEditable reloads through it, so a switch takes
-// the same path as a host's SetData, and leaving edit mode keeps every byte of the buffer
-// (the cap bounds loaded input, not the user's edits; CODE_BIBLE rule 7).
+// current mode and refreshes the view. SetEditable and Reparse reload through it, so a switch
+// or a format change takes the same path as a host's SetData, and the reload keeps every byte
+// of an editor's buffer (the cap bounds loaded input, not the user's edits; CODE_BIBLE rule 7).
 func (pv *PrettyView) load(src []byte, format Format) {
 	if format == FormatAuto {
 		format = pv.cfg.format
@@ -269,12 +269,15 @@ func (pv *PrettyView) SetText(s string) { pv.SetData([]byte(s), FormatAuto) }
 // user override auto-detection). On a widget that has never been loaded, Source() is empty,
 // so this produces an empty document (the nil guard below is defensive — New seeds an empty
 // document, so pv.doc is never nil after construction). In edit mode it re-reads the live
-// edit buffer (via Source), not a stale model snapshot.
+// edit buffer (via Source), not a stale model snapshot. The reload is not cut at
+// WithMaxInputBytes: the cap bounds loaded input, not the user's edits, and an editor's
+// buffer may have grown past it (CODE_BIBLE rule 7). A viewer's Source() was already capped
+// by the SetData that loaded it.
 func (pv *PrettyView) Reparse(format Format) {
 	if pv.doc == nil {
 		return
 	}
-	pv.SetData(pv.Source(), format)
+	pv.load(pv.Source(), format)
 }
 
 // Source returns the raw bytes of the current content. For a read-only viewer this is

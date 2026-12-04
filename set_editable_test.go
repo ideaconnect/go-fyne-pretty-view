@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 	"github.com/ideaconnect/go-fyne-pretty-view/v2/internal/model"
 )
 
@@ -169,6 +170,47 @@ func TestSetEditableExitKeepsBytesPastInputCap(t *testing.T) {
 
 	if got := string(pv.Source()); got != want {
 		t.Errorf("leaving edit mode truncated the edits to the input cap: Source() = %q, want %q", got, want)
+	}
+}
+
+// TestReparseKeepsEditorBytesPastInputCap: Reparse re-reads what is already loaded, so in an
+// editor it keeps a buffer that grew past WithMaxInputBytes, whether the host calls it or the
+// user picks a format in the bundled NewFormatSelect (the same rule as leaving edit mode).
+func TestReparseKeepsEditorBytesPastInputCap(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		reparse func(t *testing.T, pv *PrettyView)
+	}{
+		{"Reparse(FormatRaw)", func(_ *testing.T, pv *PrettyView) { pv.Reparse(FormatRaw) }},
+		{"format selector", func(t *testing.T, pv *PrettyView) {
+			sel, ok := NewFormatSelect(pv).(*widget.Select)
+			if !ok {
+				t.Fatal("NewFormatSelect did not return a *widget.Select")
+			}
+			sel.SetSelected("jsonc")
+			if pv.curFormat != FormatJSONC {
+				t.Fatalf("the selector did not reparse: format %v, want %v", pv.curFormat, FormatJSONC)
+			}
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			test.NewApp()
+			pv := New(WithEditable(), WithMaxInputBytes(8), WithInputConfig(InputConfig{AutoFormat: AutoFormatOff}))
+			win := test.NewWindow(pv)
+			defer win.Close()
+			pv.SetData([]byte(`{"a":1}`), FormatAuto)
+			typeStr(pv, "abcdef")
+			want := "abcdef" + `{"a":1}`
+			if got := string(pv.Source()); got != want {
+				t.Fatalf("setup: Source() = %q, want %q", got, want)
+			}
+
+			tc.reparse(t, pv)
+
+			if got := string(pv.Source()); got != want {
+				t.Errorf("Reparse truncated the editor's buffer to the input cap: Source() = %q, want %q", got, want)
+			}
+		})
 	}
 }
 
