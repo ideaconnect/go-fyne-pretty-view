@@ -72,9 +72,10 @@ type PrettyView struct {
 	cfg config
 	doc *model.Document
 
-	// edit state (nil/zero unless constructed WithEditable). buf is the mutable
-	// source-of-truth; in edit mode the displayed doc is the colorized-raw projection of
-	// buf, so display lines map 1:1 to buffer lines and the caret is a buffer position.
+	// edit state (nil/zero unless the widget is an editor: WithEditable, or SetEditable(true)).
+	// buf is the mutable source-of-truth; in edit mode the displayed doc is the colorized-raw
+	// projection of buf, so display lines map 1:1 to buffer lines and the caret is a buffer
+	// position.
 	buf *model.TextBuffer
 
 	// pool reuses the projection's arenas + buffer snapshot across keystroke reprojects so a
@@ -140,6 +141,7 @@ type PrettyView struct {
 	onSearchChanged   func()         // invoked after the match set / active match changes
 	onDataChanged     func()         // invoked after SetData/Reparse swaps the document
 	onWrapChanged     func(WrapMode) // invoked when SetWrap changes the long-line handling mode
+	onEditModeChanged func(bool)     // invoked when SetEditable switches between viewer and editor
 
 	// Internal control-sync hooks. The bundled controls (NewFormatSelect, NewSearchBar)
 	// subscribe through these so they fire ALONGSIDE — never instead of — a host's own
@@ -214,13 +216,21 @@ func New(opts ...Option) *PrettyView {
 // The src slice is retained: the model holds zero-copy byte ranges into it, so
 // callers must not mutate src after this call (copy it first if it may change).
 func (pv *PrettyView) SetData(src []byte, format Format) {
+	if max := pv.cfg.maxInputBytes; max > 0 && len(src) > max {
+		src = src[:max] // tolerant parsers render a truncated document
+	}
+	pv.load(src, format)
+}
+
+// load is SetData without the WithMaxInputBytes cap: it parses src under format in the
+// current mode and refreshes the view. SetEditable reloads through it, so a switch takes
+// the same path as a host's SetData, and leaving edit mode keeps every byte of the buffer
+// (the cap bounds loaded input, not the user's edits; CODE_BIBLE rule 7).
+func (pv *PrettyView) load(src []byte, format Format) {
 	if format == FormatAuto {
 		format = pv.cfg.format
 	}
 	pv.curFormat = format // honor an explicit SetData/Reparse format for edit-mode coloring + validity
-	if max := pv.cfg.maxInputBytes; max > 0 && len(src) > max {
-		src = src[:max] // tolerant parsers render a truncated document
-	}
 	if pv.cfg.editable {
 		// A programmatic load supersedes any in-flight settle from prior keystrokes: cancel
 		// the timer and bump the generation so an already-queued fyne.Do recognizes itself

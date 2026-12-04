@@ -29,9 +29,10 @@ Everything else is unchanged: `New`, `NewWithData`, `SetData`/`SetText`, `Source
 
 ## Opt-in editing (new in v2)
 
-Construct the widget with `WithEditable()`. The input-vs-output purpose is **fixed at
-construction** — there is no `SetEditable` and the widget renders no view/edit toggle
-(see [docs/DESIGN.md §12](docs/DESIGN.md)).
+Construct the widget with `WithEditable()`. The input-vs-output purpose is **set at
+construction**, and the widget renders no view/edit toggle; since a later v2.x minor the
+host may switch it with `SetEditable` (see [Not in v2.0](#not-in-v20) and
+[docs/DESIGN.md §12](docs/DESIGN.md)).
 
 ```go
 ed := prettyview.New(
@@ -69,10 +70,13 @@ editable widget's edits reload into a read-only viewer losslessly.
 
 ### Not in v2.0
 
-Runtime mode-flipping (`SetEditable`) is intentionally **out of scope** — the mode is
-construction-time per the design decision above. A host-only runtime flip is parked in
-the **Future Features** milestone ([#54](https://github.com/ideaconnect/go-fyne-pretty-view/issues/54))
-and would land as a v2.x minor, never as a widget-rendered toggle.
+Runtime mode-flipping was out of scope for v2.0: the mode was construction-time only.
+A host-only runtime flip has since landed as an additive v2.x minor
+([#54](https://github.com/ideaconnect/go-fyne-pretty-view/issues/54)): `SetEditable(bool)`
+switches one widget between viewer and editor from the host's own UI, and
+`SetOnEditModeChanged(func(editable bool))` reports the switch. Leaving edit mode keeps
+the edits, and every switch clears the undo history, the selection and the folds. The
+widget still renders no view/edit toggle (see [docs/DESIGN.md §12.3](docs/DESIGN.md)).
 
 ## Renamed / changed-semantics table
 

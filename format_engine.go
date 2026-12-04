@@ -17,8 +17,8 @@ import (
 // in-progress text.
 
 // SetInputConfig updates the edit-mode formatting knobs after construction, merging
-// non-zero fields over the current config. No effect on a read-only widget. Call it on the
-// Fyne goroutine.
+// non-zero fields over the current config. A read-only widget stores them and applies them
+// once SetEditable(true) makes it an editor. Call it on the Fyne goroutine.
 func (pv *PrettyView) SetInputConfig(c InputConfig) { c.mergeInto(&pv.cfg.input) }
 
 // SetOnChanged registers a callback invoked (debounced, after the edited text settles, and

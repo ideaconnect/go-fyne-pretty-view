@@ -2,7 +2,6 @@ package prettyview
 
 import (
 	"bytes"
-	"reflect"
 	"strings"
 	"testing"
 
@@ -117,20 +116,9 @@ func TestWithEditableSnapshotsBufferAtBuild(t *testing.T) {
 	}
 }
 
-// TestNoRuntimeEditableToggle pins DECISION V2-3: the mode is construction-time only.
-// (TestExportedSurfaceGolden is the comprehensive surface guard; this is the targeted
-// assertion that no runtime setter/hook method exists on the widget.)
-func TestNoRuntimeEditableToggle(t *testing.T) {
-	pt := reflect.TypeOf(&PrettyView{})
-	for _, name := range []string{"SetEditable", "OnEditModeChanged", "SetOnEditModeChanged"} {
-		if _, ok := pt.MethodByName(name); ok {
-			t.Errorf("%s exists — input/output mode must be fixed at construction (deferred to #54)", name)
-		}
-	}
-	if !New(WithEditable()).Editable() {
-		t.Fatal("Editable() should report the constructed mode")
-	}
-}
+// TestNoRuntimeEditableToggle pinned the absence of a runtime mode switch until #54. Its
+// successor, TestNoChromeToggleAfterSetEditable, lives in set_editable_test.go with the
+// other SetEditable tests.
 
 func TestEditInsertDeleteRoundTrip(t *testing.T) {
 	pv, win := renderEditable(t, nil, 600, 400)
