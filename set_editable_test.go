@@ -21,9 +21,10 @@ import (
 // SetOnEditModeChanged last.
 //
 // This file sorts after memory_test.go on purpose. TestHeapCeilingScrollingBigJSON reads the
-// whole process heap, which under -race -coverpkg sits about 1 MB below its 600 MB ceiling,
-// and TestNoChromeToggleAfterSetEditable measures text that grows Fyne's global font cache by
-// several MB. Run before it, it tips that guard although nothing leaked (#151).
+// whole process heap, which under -race -coverpkg sits about 1 MB below its 600 MB ceiling
+// (#148), and TestNoChromeToggleAfterSetEditable measures text that grows Fyne's global font
+// cache by several MB. Run before it, it tips that guard although nothing leaked. The order
+// matters until #150 (a heap delta in place of the absolute ceiling) is merged.
 
 // flipJSON is minified on purpose: the viewer pretty-prints it over many lines, while the
 // editor shows the buffer as typed on one line, so a viewer position is out of range in the
@@ -444,8 +445,9 @@ func TestSetEditableKeepsFormatAndScroll(t *testing.T) {
 // renders or handles does. In each mode — viewer, editor entered at runtime, viewer again —
 // it checks that the widget's own object tree holds no control (only the scroll, layers, row
 // widgets and canvas primitives), and that every context-menu action, key, typed rune,
-// shortcut and tap an end user can produce leaves the mode alone and never fires the
-// edit-mode callback.
+// shortcut, click (single, double and triple, with each button and modifier), tap,
+// right-click, hover, drag and focus change an end user can produce leaves the mode alone
+// and never fires the edit-mode callback.
 func TestNoChromeToggleAfterSetEditable(t *testing.T) {
 	test.NewApp()
 	pv := NewWithData([]byte(`{"a":{"b":[1,2]},"c":"d"}`), FormatAuto, WithLineNumbers())
@@ -527,10 +529,32 @@ func TestNoChromeToggleAfterSetEditable(t *testing.T) {
 			pv.TypedShortcut(s)
 		}
 
-		// Taps across the gutter and the text.
+		// The pointer across the gutter and the text: clicks (MouseDown handles every click,
+		// including double and triple ones), taps, a right-click, hover, a drag, and a blur.
+		buttons := []desktop.MouseButton{desktop.MouseButtonPrimary, desktop.MouseButtonSecondary, desktop.MouseButtonTertiary}
+		clickMods := []fyne.KeyModifier{0, fyne.KeyModifierShift, fyne.KeyModifierControl, fyne.KeyModifierAlt, fyne.KeyModifierSuper}
 		for _, p := range []fyne.Position{{X: 2, Y: 2}, {X: 30, Y: 10}, {X: 120, Y: 30}, {X: 200, Y: 90}} {
-			pv.Tapped(&fyne.PointEvent{Position: p})
+			for _, b := range buttons {
+				for _, m := range clickMods {
+					// Each series starts a new gesture: single, double, then triple click.
+					pv.lastClickAt = time.Time{}
+					for click := 0; click < 3; click++ {
+						ev := &desktop.MouseEvent{PointEvent: fyne.PointEvent{Position: p}, Button: b, Modifier: m}
+						pv.MouseDown(ev)
+						pv.MouseUp(ev)
+						pv.Tapped(&ev.PointEvent)
+					}
+				}
+			}
+			pv.TappedSecondary(&fyne.PointEvent{Position: p})
+			pv.MouseIn(&desktop.MouseEvent{PointEvent: fyne.PointEvent{Position: p}})
+			pv.MouseMoved(&desktop.MouseEvent{PointEvent: fyne.PointEvent{Position: p}})
+			pv.MouseOut()
+			pv.Dragged(&fyne.DragEvent{PointEvent: fyne.PointEvent{Position: p}, Dragged: fyne.Delta{DX: 20, DY: 10}})
+			pv.DragEnd()
 		}
+		pv.FocusLost()
+		pv.FocusGained()
 
 		if pv.Editable() != mode || hook != 0 {
 			t.Errorf("%s: end-user input changed the mode (Editable=%v) or fired the edit-mode callback %d times",
