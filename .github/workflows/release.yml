@@ -221,7 +221,7 @@ jobs:
       # The body is the tag's CHANGELOG section; generate_release_notes appends GitHub's
       # own "Full Changelog" compare link below it.
       - name: Create / update the release
-        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: ${{ needs.notes.outputs.name }}
